@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="es" data-fx="lite">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Diamond CUB: recargas de videojuegos en Cuba</title>
+<meta name="description" content="Recarga diamantes y monedas de Free Fire, Call of Duty Mobile, PUBG Mobile y Roblox pagando en CUP, USDT o saldo móvil. Solo con tu ID de jugador.">
+<meta name="theme-color" content="#0c0f24">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Diamond CUB">
+<meta property="og:title" content="Diamond CUB: recargas de videojuegos">
+<meta property="og:description" content="Diamantes y monedas para tus juegos, sin tarjeta internacional.">
+<meta property="og:type" content="website">
+<script>document.documentElement.classList.add("js")</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Saltar al contenido</a>
+
+<header class="top">
+  <a class="brand" href="#inicio" data-go="inicio" aria-label="Diamond CUB, inicio">
+    <svg class="gem" viewBox="0 0 100 100" aria-hidden="true"><path fill="#aaeeff" d="M30 30h20l-8 15z"/><path fill="#78d6ff" d="M50 30h20l-12 15z"/><path fill="#60c4f6" d="M30 30l12 15H15z"/><path fill="#46a6e8" d="M70 30l15 15H58z"/><path fill="#cdf6ff" d="M50 30l8 15H42z"/><path fill="#368ce0" d="M15 45h27l8 40z"/><path fill="#58b0f0" d="M42 45h16l-8 40z"/><path fill="#2668c4" d="M58 45h27L50 85z"/></svg>
+    <span>Diamond CUB</span>
+  </a>
+  <div class="top-actions">
+    <button class="chip" id="chip-saldo" type="button" data-go="wallet" hidden>Saldo <b id="saldo-top">…</b></button>
+    <button class="btn btn-sm" id="btn-acceder" type="button">Acceder</button>
+  </div>
+</header>
+
+<main id="main" tabindex="-1">
+
+  <!-- INICIO -->
+  <section class="view" id="view-inicio" data-view="inicio" aria-labelledby="h-inicio">
+    <div class="hero">
+      <h1 id="h-inicio" tabindex="-1">Recarga tus juegos sin tarjeta internacional</h1>
+      <p class="lead">Paga en CUP, USDT o saldo móvil. Solo necesitas tu ID de jugador.</p>
+    </div>
+
+    <div class="card install" id="install-card" hidden>
+      <p><strong>Instala Diamond CUB</strong> en tu teléfono: abre más rápido y se ve a pantalla completa.</p>
+      <button class="btn btn-sm" type="button" data-install>Instalar app</button>
+    </div>
+
+    <div class="builder" id="builder">
+      <h2 class="step"><span class="n">1</span> Elige tu juego</h2>
+      <div class="games" id="games" aria-busy="true">
+        <div class="skel"></div><div class="skel"></div><div class="skel"></div><div class="skel"></div>
+      </div>
+      <p class="msg" id="games-msg" hidden></p>
+
+      <div id="step-id" hidden>
+        <h2 class="step"><span class="n">2</span> Escribe tu ID</h2>
+        <div class="field">
+          <label for="player-id" id="player-id-label">ID de jugador</label>
+          <input id="player-id" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="40">
+        </div>
+        <div class="field" id="server-wrap" hidden>
+          <label for="server">Servidor</label>
+          <select id="server"></select>
+        </div>
+        <p class="hint" id="id-hint">Lo encuentras dentro del juego, en tu perfil. Nunca te pedimos la contraseña.</p>
+      </div>
+
+      <div id="step-pack" hidden>
+        <h2 class="step"><span class="n">3</span> Elige tu paquete</h2>
+        <div class="packs" id="packs"></div>
+      </div>
+    </div>
+
+    <section class="block" aria-labelledby="h-conf">
+      <h2 id="h-conf">Compra con tranquilidad</h2>
+      <ul class="trust">
+        <li>Nunca pedimos la contraseña de tu juego, solo tu ID.</li>
+        <li>Tu saldo y cada movimiento quedan registrados.</li>
+        <li>Si un pedido no se completa, el dinero vuelve a tu saldo.</li>
+        <li>Soporte directo por Telegram y WhatsApp.</li>
+      </ul>
+    </section>
+
+    <section class="block" aria-labelledby="h-como">
+      <h2 id="h-como">Cómo recargar</h2>
+      <ol class="steps">
+        <li><strong>Crea tu cuenta.</strong> Entra con tu cuenta de Google.</li>
+        <li><strong>Recarga tu saldo.</strong> Paga en CUP, USDT o saldo móvil y registra la referencia. Revisamos tu pago y lo acreditamos.</li>
+        <li><strong>Compra con tu ID.</strong> Elige el paquete y sigue el estado en Pedidos.</li>
+      </ol>
+    </section>
+
+    <section class="block" aria-labelledby="h-faq">
+      <h2 id="h-faq">Preguntas frecuentes</h2>
+      <details><summary>¿Dónde encuentro mi ID de jugador?</summary><p>Dentro del juego, en la pantalla de tu perfil. Cada juego lo llama distinto (ID, UID, usuario): al elegir el juego te mostramos el nombre correcto.</p></details>
+      <details><summary>¿Cuánto tarda mi recarga?</summary><p>Cada pedido lo entregamos nosotros a mano. En la pestaña Pedidos ves en qué estado está: en cola, procesando o entregado.</p></details>
+      <details><summary>¿Y si mi pedido no se puede completar?</summary><p>Lo reembolsamos a tu saldo en Diamond CUB y lo ves en tus movimientos.</p></details>
+      <details><summary>¿Cómo pago?</summary><p>Primero recargas tu saldo desde la pestaña Wallet con CUP, USDT o saldo móvil, y después compras con ese saldo.</p></details>
+    </section>
+  </section>
+
+  <!-- WALLET -->
+  <section class="view" id="view-wallet" data-view="wallet" aria-labelledby="h-wallet" hidden>
+    <h1 id="h-wallet" tabindex="-1">Wallet</h1>
+    <div class="gate" data-gate hidden>
+      <p>Entra para ver tu saldo y recargarlo.</p>
+      <button class="btn" type="button" data-login>Acceder</button>
+    </div>
+    <div data-private hidden>
+      <div class="balance card">
+        <div><span class="muted">Disponible</span><strong class="amount" id="wal-available">…</strong></div>
+        <div><span class="muted">Retenido</span><strong class="amount small" id="wal-held">…</strong></div>
+      </div>
+
+      <h2>Recargar saldo</h2>
+      <form id="form-deposit" novalidate>
+        <fieldset class="methods" id="methods"><legend class="sr">Método de pago</legend></fieldset>
+        <div class="pay-info card" id="pay-info" hidden></div>
+        <div class="field"><label for="dep-amount" id="dep-amount-label">Monto que enviaste</label><input id="dep-amount" type="number" inputmode="decimal" min="0" step="any"></div>
+        <p class="hint" id="dep-eq" hidden></p>
+        <div class="field"><label for="dep-ref">Referencia de la transacción</label><input id="dep-ref" type="text" autocomplete="off" maxlength="120"></div>
+        <p class="msg" id="dep-msg" hidden></p>
+        <button class="btn" type="submit" id="dep-submit">Enviar recarga</button>
+      </form>
+
+      <h2>Mis recargas</h2>
+      <ul class="list" id="list-deposits"></ul>
+      <h2>Movimientos</h2>
+      <ul class="list" id="list-tx"></ul>
+    </div>
+  </section>
+
+  <!-- PEDIDOS -->
+  <section class="view" id="view-pedidos" data-view="pedidos" aria-labelledby="h-pedidos" hidden>
+    <h1 id="h-pedidos" tabindex="-1">Pedidos</h1>
+    <div class="gate" data-gate hidden>
+      <p>Entra para ver el estado de tus pedidos.</p>
+      <button class="btn" type="button" data-login>Acceder</button>
+    </div>
+    <div data-private hidden>
+      <button class="btn btn-ghost btn-sm" type="button" id="btn-refresh-orders">Actualizar</button>
+      <ul class="list" id="list-orders"></ul>
+    </div>
+  </section>
+
+  <!-- PERFIL -->
+  <section class="view" id="view-perfil" data-view="perfil" aria-labelledby="h-perfil" hidden>
+    <h1 id="h-perfil" tabindex="-1">Perfil</h1>
+    <div class="gate" data-gate hidden>
+      <p>Entra con Google para crear tu cuenta o continuar con la que ya tienes.</p>
+      <button class="btn" type="button" data-login>Acceder</button>
+    </div>
+    <div data-private hidden>
+      <p class="muted" id="perfil-email"></p>
+      <form id="form-perfil" novalidate>
+        <div class="field"><label for="pf-name">Nombre</label><input id="pf-name" type="text" maxlength="60" autocomplete="name"></div>
+        <div class="field"><label for="pf-wa">WhatsApp (con código de país)</label><input id="pf-wa" type="tel" inputmode="tel" maxlength="20" autocomplete="tel"></div>
+        <div class="field"><label for="pf-tg">Telegram (@usuario)</label><input id="pf-tg" type="text" maxlength="40" autocomplete="off"></div>
+        <p class="msg" id="pf-msg" hidden></p>
+        <button class="btn" type="submit">Guardar cambios</button>
+      </form>
+
+      <h2>Ofertas por correo</h2>
+      <label class="check"><input type="checkbox" id="pf-consent"><span>Quiero recibir ofertas y novedades de Diamond CUB por correo.</span></label>
+      <p class="hint">Puedes cambiar esto cuando quieras. Tu correo no se comparte con terceros.</p>
+
+      <div class="install-row" id="install-row" hidden>
+        <h2>Instalar app</h2>
+        <button class="btn btn-ghost" type="button" data-install>Instalar Diamond CUB</button>
+      </div>
+
+      <button class="btn btn-ghost out" type="button" id="btn-logout">Cerrar sesión</button>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p class="contact" id="contact" hidden>Soporte:
+      <a id="lnk-tg" href="#" rel="noopener" hidden>Telegram</a>
+      <a id="lnk-wa" href="#" rel="noopener" hidden>WhatsApp</a>
+    </p>
+    <p class="legal">Diamond CUB no está afiliado a Garena, Activision, Tencent ni Roblox. Los nombres de los juegos pertenecen a sus dueños.</p>
+  </footer>
+</main>
+
+<div class="buybar" id="buybar" hidden>
+  <div class="buy-sum"><span class="muted" id="buy-game"></span><strong id="buy-pack"></strong></div>
+  <button class="btn" type="button" id="btn-buy" disabled>Comprar</button>
+</div>
+
+<nav class="tabbar" aria-label="Principal">
+  <a href="#inicio" data-go="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Inicio</span></a>
+  <a href="#wallet" data-go="wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l2-3h12v3M16 14h2"/></svg><span>Wallet</span></a>
+  <a href="#pedidos" data-go="pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg><span>Pedidos</span></a>
+  <a href="#perfil" data-go="perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg><span>Perfil</span></a>
+</nav>
+
+<dialog id="dlg-login" aria-labelledby="dlg-login-t">
+  <form method="dialog" class="dlg-close"><button class="x" aria-label="Cerrar">×</button></form>
+  <h2 id="dlg-login-t">Entra a Diamond CUB</h2>
+  <p class="muted">Crea tu cuenta o entra con Google. Es un toque y no necesitas recordar otra contraseña.</p>
+  <button class="btn btn-google" type="button" id="btn-google">Continuar con Google</button>
+  <label class="check"><input type="checkbox" id="lg-consent"><span>Quiero recibir ofertas y novedades de Diamond CUB por correo (opcional).</span></label>
+  <p class="hint">Usamos tu correo para tu cuenta. Si marcas la casilla, también para enviarte ofertas; puedes darte de baja en Perfil cuando quieras.</p>
+  <details class="pw">
+    <summary>Ya tengo cuenta con correo y contraseña</summary>
+    <form id="form-pw" novalidate>
+      <div class="field"><label for="pw-email">Correo</label><input id="pw-email" type="email" autocomplete="username" inputmode="email"></div>
+      <div class="field"><label for="pw-pass">Contraseña</label><input id="pw-pass" type="password" autocomplete="current-password"></div>
+      <p class="msg" id="pw-msg" hidden></p>
+      <button class="btn btn-ghost" type="submit">Entrar</button>
+    </form>
+  </details>
+</dialog>
+
+<dialog id="dlg-confirm" aria-labelledby="dlg-confirm-t">
+  <form method="dialog" class="dlg-close"><button class="x" aria-label="Cerrar">×</button></form>
+  <h2 id="dlg-confirm-t">Confirma tu compra</h2>
+  <dl class="sum" id="confirm-sum"></dl>
+  <p class="msg" id="confirm-msg" hidden></p>
+  <div class="dlg-actions">
+    <button class="btn btn-ghost" type="button" id="btn-topup" hidden>Recargar saldo</button>
+    <button class="btn" type="button" id="btn-confirm">Confirmar compra</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-ios" aria-labelledby="dlg-ios-t">
+  <form method="dialog" class="dlg-close"><button class="x" aria-label="Cerrar">×</button></form>
+  <h2 id="dlg-ios-t">Instalar en tu teléfono</h2>
+  <p>En Safari toca el botón <strong>Compartir</strong> y después <strong>Añadir a pantalla de inicio</strong>. En Chrome de Android, abre el menú y toca <strong>Instalar app</strong>.</p>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<noscript><p class="noscript">Diamond CUB necesita JavaScript para mostrar los juegos y tu saldo. Actívalo en tu navegador o escríbenos por Telegram o WhatsApp para hacer tu pedido.</p></noscript>
+
+<script src="js/main.js" defer></script>
+</body>
+</html>
