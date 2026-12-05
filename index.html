@@ -177,6 +177,16 @@
     </div>
   </section>
 
+  <!-- PANEL (solo operador / admin) -->
+  <section class="view" id="view-admin" data-view="admin" aria-labelledby="h-admin" hidden>
+    <h1 id="h-admin" tabindex="-1">Panel de gestión</h1>
+    <div class="gate" data-gate hidden>
+      <p>Entra con tu cuenta de administrador para gestionar pedidos y recargas.</p>
+      <button class="btn" type="button" data-login>Acceder</button>
+    </div>
+    <div data-private hidden><div id="admin-root"></div></div>
+  </section>
+
   <footer class="foot">
     <p class="contact" id="contact" hidden>Soporte:
       <a id="lnk-tg" href="#" rel="noopener" hidden>Telegram</a>
@@ -196,6 +206,7 @@
   <a href="#wallet" data-go="wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l2-3h12v3M16 14h2"/></svg><span>Wallet</span></a>
   <a href="#pedidos" data-go="pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg><span>Pedidos</span></a>
   <a href="#perfil" data-go="perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"/></svg><span>Perfil</span></a>
+  <a href="#admin" data-go="admin" id="tab-admin" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><span>Panel</span></a>
 </nav>
 
 <dialog id="dlg-login" aria-labelledby="dlg-login-t">
@@ -231,6 +242,19 @@
   <form method="dialog" class="dlg-close"><button class="x" aria-label="Cerrar">×</button></form>
   <h2 id="dlg-ios-t">Instalar en tu teléfono</h2>
   <p>En Safari toca el botón <strong>Compartir</strong> y después <strong>Añadir a pantalla de inicio</strong>. En Chrome de Android, abre el menú y toca <strong>Instalar app</strong>.</p>
+</dialog>
+
+<dialog id="dlg-admin" aria-labelledby="adm-title">
+  <form method="dialog" class="dlg-close"><button class="x" aria-label="Cerrar">×</button></form>
+  <h2 id="adm-title">Confirmar</h2>
+  <p class="muted" id="adm-text"></p>
+  <div class="field" id="adm-amount-wrap" hidden><label for="adm-amount" id="adm-amount-label">Monto</label><input id="adm-amount" type="number" inputmode="decimal" min="0" step="any"></div>
+  <div class="field"><label for="adm-note" id="adm-note-label">Nota (opcional)</label><input id="adm-note" type="text" maxlength="200" autocomplete="off"></div>
+  <p class="msg" id="adm-msg" hidden></p>
+  <div class="dlg-actions">
+    <button class="btn btn-ghost" type="button" id="adm-cancel">Cancelar</button>
+    <button class="btn" type="button" id="adm-ok">Confirmar</button>
+  </div>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
