@@ -8,8 +8,8 @@
 const CFG = {
   url: "https://gnqcackdgpbyyqsectrg.supabase.co",
   key: "sb_publishable_JeVMdYwJm1ymtEleMrRqbw_4y8dw3qS", // clave pública (publishable)
-  telegram: "",   // ej. "tu_usuario" (sin @)
-  whatsapp: "",   // ej. "5355555555" (código de país + número, solo dígitos)
+  telegram: "AleM3107",   // ej. "tu_usuario" (sin @)
+  whatsapp: "5356799321",   // ej. "5355555555" (código de país + número, solo dígitos)
   consentVersion: "2026-12"
 };
 
