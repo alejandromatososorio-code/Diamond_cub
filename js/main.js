@@ -8,8 +8,8 @@
 const CFG = {
   url: "https://gnqcackdgpbyyqsectrg.supabase.co",
   key: "sb_publishable_JeVMdYwJm1ymtEleMrRqbw_4y8dw3qS", // clave pública (publishable)
-  telegram: "AleM3107",   // ej. "tu_usuario" (sin @)
-  whatsapp: "5356799321",   // ej. "5355555555" (código de país + número, solo dígitos)
+  telegram: "",   // ej. "tu_usuario" (sin @)
+  whatsapp: "",   // ej. "5355555555" (código de país + número, solo dígitos)
   consentVersion: "2026-12"
 };
 
@@ -392,8 +392,31 @@ async function cambiarConsent() {
   catch (e) { $("#pf-consent").checked = !on; toast(traducirError(e.message)); }
 }
 
+/* ===== Rol y panel de gestión (se descarga solo si eres operador/admin) ===== */
+let rol = null, adminPedido = false;
+const esStaff = () => rol === "admin" || rol === "operador";
+async function detectarRol() {
+  try { const p = await api("/rest/v1/profiles?select=role&id=eq." + uid()); rol = (p && p[0] && p[0].role) || "cliente"; }
+  catch (_) { rol = "cliente"; }
+  $("#tab-admin").hidden = !esStaff();
+  if (vista === "admin") abrirAdmin();
+}
+function abrirAdmin() {
+  if (!esStaff()) { if (rol !== null) go("inicio"); return; }
+  if (window.DCAdmin) { window.DCAdmin.abrir(rol); return; }
+  if (adminPedido) return;
+  adminPedido = true;
+  const sc = document.createElement("script");
+  sc.src = "js/admin.js";
+  sc.onload = () => window.DCAdmin && window.DCAdmin.abrir(rol);
+  sc.onerror = () => { adminPedido = false; toast("No se pudo cargar el panel. Revisa tu conexión."); };
+  document.head.appendChild(sc);
+}
+// Herramientas que comparte con js/admin.js
+window.DC = { h, clear, $, $$, api, rpc, fmt, cup, fecha, toast, setMsg, traducirError };
+
 /* ===== Router y render ===== */
-const VISTAS = ["inicio", "wallet", "pedidos", "perfil"];
+const VISTAS = ["inicio", "wallet", "pedidos", "perfil", "admin"];
 let vista = "inicio";
 function go(v) { if (location.hash.slice(1) !== v) location.hash = v; else mostrar(); }
 function mostrar() {
@@ -411,7 +434,8 @@ function render() {
   $("#btn-acceder").hidden = on; $("#chip-saldo").hidden = !on;
   $$(".view [data-gate]").forEach(g => { g.hidden = on; });
   $$(".view [data-private]").forEach(p => { p.hidden = !on; });
-  if (!on) return;
+  if (!on) { rol = null; $("#tab-admin").hidden = true; return; }
+  if (rol === null) safe(detectarRol, "rol"); else if (vista === "admin") abrirAdmin();
   if (vista === "wallet") safe(cargarWallet, "wallet");
   if (vista === "pedidos") safe(cargarPedidos, "pedidos");
   if (vista === "perfil") safe(cargarPerfil, "perfil");
