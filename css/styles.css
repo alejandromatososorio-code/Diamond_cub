@@ -184,3 +184,32 @@ dialog h2{font-size:1.3rem;margin:0 2rem .5rem 0}
 
 /* 9 · Reduced motion (solo lo intrusivo) */
 @media(prefers-reduced-motion:reduce){.skel{animation:none}.pack.glint::after{animation:none}html{scroll-behavior:auto}}
+
+/* 10 · Panel de gestión */
+.tabbar{grid-auto-flow:column;grid-auto-columns:1fr;grid-template-columns:none}
+.seg{display:flex;gap:.4rem;flex-wrap:wrap;margin:.5rem 0 1rem}
+.pill{min-height:2.5rem;padding:.35rem .9rem;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:.92rem}
+.pill[aria-pressed="true"]{background:var(--gem);border-color:var(--gem);color:var(--gem-ink);font-weight:700}
+.toolbar{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:.5rem 0 1rem}
+.toolbar select{min-height:2.5rem;padding:.3rem .6rem;background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--text)}
+.rows{list-style:none;padding:0;display:grid;gap:.75rem}
+.rc{padding:.9rem;background:var(--panel);border:1px solid var(--line);border-radius:14px;display:grid;gap:.5rem}
+.rc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.75rem}
+.rc-head strong{font-family:var(--display);font-size:1.05rem;overflow-wrap:anywhere}
+.rc .kv{display:flex;flex-wrap:wrap;gap:.35rem .9rem;font-size:.9rem;color:var(--muted)}
+.rc .kv b{color:var(--text);font-weight:600;overflow-wrap:anywhere}
+.idbox{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.idbox code{font-family:var(--display);font-size:1.15rem;color:var(--gem);user-select:all;overflow-wrap:anywhere}
+.rc-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.25rem}
+.rc-actions .btn{flex:1 1 auto}
+.btn-bad{background:var(--bad);color:#33000b}
+.btn-ok{background:var(--ok);color:#052a18}
+.stat{display:flex;gap:.75rem;flex-wrap:wrap;margin:.5rem 0 1rem}
+.stat div{flex:1 1 8rem;padding:.8rem;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.stat strong{display:block;font-family:var(--display);font-size:1.6rem;color:var(--gem)}
+.pk{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;padding:.75rem 0;border-top:1px solid var(--line)}
+.pk .field{margin:0}.pk .field.full{grid-column:1/-1}
+.pk .check{margin:0;align-self:end}
+.game-card{padding:1rem;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:1rem}
+.game-card>h3{font-family:var(--display);font-size:1.1rem;margin-bottom:.5rem}
+.rc a.lnk{color:var(--gem);text-decoration:underline}
