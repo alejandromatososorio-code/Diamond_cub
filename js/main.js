@@ -1,0 +1,499 @@
+/* Diamond CUB · js/main.js · JS clásico en una IIFE, sin dependencias.
+   Habla con Supabase por HTTP (fetch). Solo la clave PÚBLICA va aquí; la seguridad real
+   la dan las reglas por usuario (RLS) y las funciones de la base de datos. */
+(function () {
+"use strict";
+
+/* ===== Configuración (rellena solo lo que sea tuyo) ===== */
+const CFG = {
+  url: "https://gnqcackdgpbyyqsectrg.supabase.co",
+  key: "sb_publishable_JeVMdYwJm1ymtEleMrRqbw_4y8dw3qS", // clave pública (publishable)
+  telegram: "",   // ej. "tu_usuario" (sin @)
+  whatsapp: "",   // ej. "5355555555" (código de país + número, solo dígitos)
+  consentVersion: "2026-12"
+};
+
+/* ===== Utilidades ===== */
+const $ = (s, c) => (c || document).querySelector(s);
+const $$ = (s, c) => [...(c || document).querySelectorAll(s)];
+const safe = (fn, n) => { try { const r = fn(); if (r && r.catch) r.catch(e => console.warn("[" + n + "]", e)); } catch (e) { console.warn("[" + n + "]", e); } };
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (_) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (_) {} }
+};
+const ses = {
+  get(k) { try { return sessionStorage.getItem(k); } catch (_) { return null; } },
+  set(k, v) { try { sessionStorage.setItem(k, v); } catch (_) {} },
+  del(k) { try { sessionStorage.removeItem(k); } catch (_) {} }
+};
+const fmt = n => Number(n || 0).toLocaleString("es", { maximumFractionDigits: 2 });
+const cup = n => fmt(n) + " CUP";
+const fecha = s => { try { return new Date(s).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" }); } catch (_) { return ""; } };
+// Crea nodos sin innerHTML: todo texto entra como texto (evita XSS con datos de la base).
+const h = (tag, attrs, ...kids) => {
+  const e = document.createElement(tag);
+  for (const k in (attrs || {})) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  kids.flat().forEach(c => { if (c == null || c === false) return; e.append(c.nodeType ? c : document.createTextNode(String(c))); });
+  return e;
+};
+const clear = el => { while (el.firstChild) el.removeChild(el.firstChild); };
+let toastT = 0;
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.classList.add("on");
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 3600);
+}
+function setMsg(el, msg, ok) {
+  if (!msg) { el.hidden = true; el.textContent = ""; return; }
+  el.hidden = false; el.textContent = msg; el.classList.toggle("ok", !!ok);
+}
+function amountParts(name) {
+  const m = /^\s*([\d][\d.,]*)\s*(.*)$/.exec(name || "");
+  return m ? { amt: m[1], unit: m[2] || "" } : { amt: name || "", unit: "" };
+}
+
+/* ===== HTTP + sesión ===== */
+let S = null; // { access, refresh, exp, user }
+function loadSession() { try { S = JSON.parse(store.get("dc_session") || "null"); } catch (_) { S = null; } }
+function saveSession() { if (S) store.set("dc_session", JSON.stringify(S)); else store.del("dc_session"); }
+
+async function raw(path, o) {
+  o = o || {};
+  const hd = { apikey: CFG.key };
+  if (o.token) hd.Authorization = "Bearer " + o.token;
+  if (o.body) hd["Content-Type"] = "application/json";
+  if (o.prefer) hd.Prefer = o.prefer;
+  const r = await fetch(CFG.url + path, { method: o.method || "GET", headers: hd, body: o.body ? JSON.stringify(o.body) : undefined });
+  const t = await r.text(); let j = null;
+  if (t) { try { j = JSON.parse(t); } catch (_) { j = t; } }
+  if (!r.ok) {
+    const e = new Error((j && (j.message || j.msg || j.error_description || j.error)) || ("Error " + r.status));
+    e.status = r.status; throw e;
+  }
+  return j;
+}
+async function tokenValido() {
+  if (!S) return null;
+  if (S.exp - Date.now() > 60000) return S.access;
+  try {
+    const t = await raw("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: S.refresh } });
+    S = { access: t.access_token, refresh: t.refresh_token, exp: t.expires_at ? t.expires_at * 1000 : Date.now() + (t.expires_in || 3600) * 1000, user: t.user || S.user };
+    saveSession(); return S.access;
+  } catch (e) {
+    if (e.status >= 400 && e.status < 500) cerrarLocal();
+    return null;
+  }
+}
+async function api(path, o) {
+  o = o || {};
+  if (o.auth !== false) { const t = await tokenValido(); if (t) o.token = t; }
+  return raw(path, o);
+}
+const rpc = (fn, body) => api("/rest/v1/rpc/" + fn, { method: "POST", body: body || {} });
+const uid = () => S && S.user && S.user.id;
+
+function cerrarLocal() {
+  S = null; saveSession(); render();
+}
+async function logout() {
+  try { if (S) await raw("/auth/v1/logout", { method: "POST", token: S.access }); } catch (_) {}
+  cerrarLocal(); go("inicio"); toast("Sesión cerrada");
+}
+
+/* Entrada con Google (flujo implícito: la sesión vuelve en el fragmento de la URL) */
+function loginGoogle() {
+  store.set("dc_consent_pending", $("#lg-consent").checked ? "1" : "0");
+  guardarSeleccion();
+  const back = location.origin + location.pathname;
+  location.href = CFG.url + "/auth/v1/authorize?provider=google&redirect_to=" + encodeURIComponent(back);
+}
+async function absorberHash() {
+  const hs = location.hash.slice(1);
+  if (hs.indexOf("access_token=") < 0 && hs.indexOf("error") < 0) return false;
+  const p = new URLSearchParams(hs);
+  history.replaceState(null, "", location.pathname + location.search);
+  if (p.get("error_description") || (p.get("error") && !p.get("access_token"))) {
+    toast("No se pudo entrar: " + (p.get("error_description") || p.get("error")).replace(/\+/g, " "));
+    return false;
+  }
+  if (!p.get("access_token")) return false;
+  const exp = (+p.get("expires_at") || (Math.floor(Date.now() / 1000) + (+p.get("expires_in") || 3600))) * 1000;
+  S = { access: p.get("access_token"), refresh: p.get("refresh_token"), exp, user: null };
+  try { S.user = await raw("/auth/v1/user", { token: S.access }); } catch (_) { S = null; toast("No se pudo completar el acceso. Intenta de nuevo."); return false; }
+  saveSession();
+  return true;
+}
+async function loginPassword(email, pass) {
+  const t = await raw("/auth/v1/token?grant_type=password", { method: "POST", body: { email, password: pass } });
+  S = { access: t.access_token, refresh: t.refresh_token, exp: t.expires_at ? t.expires_at * 1000 : Date.now() + (t.expires_in || 3600) * 1000, user: t.user };
+  saveSession();
+}
+// Registra al usuario como lead. Solo manda consentimiento = true si marcó la casilla; si no, no lo cambia.
+async function registrarLead() {
+  const c = store.get("dc_consent_pending"); store.del("dc_consent_pending");
+  try { await rpc("registrar_lead", { p_consent: c === "1" ? true : null, p_version: CFG.consentVersion }); }
+  catch (e) { console.warn("[lead]", e.message); }
+}
+
+/* ===== Catálogo ===== */
+let games = [], selGame = null, selPack = null;
+const precio = p => (p.promo_price_cup != null && (!p.promo_ends_at || new Date(p.promo_ends_at) > new Date())) ? +p.promo_price_cup : +p.price_cup;
+const enPromo = p => precio(p) < +p.price_cup;
+
+async function cargarCatalogo() {
+  const box = $("#games"), msg = $("#games-msg");
+  try {
+    const g = await api("/rest/v1/games?select=id,slug,name,id_label,server_options,image_url,products(id,name,price_cup,promo_price_cup,promo_ends_at,sort_order)&order=sort_order.asc", { auth: false });
+    g.forEach(x => x.products = (x.products || []).sort((a, b) => a.sort_order - b.sort_order || a.price_cup - b.price_cup));
+    games = g; store.set("dc_catalogo", JSON.stringify(g)); setMsg(msg, "");
+  } catch (e) {
+    const c = store.get("dc_catalogo");
+    if (c) { try { games = JSON.parse(c); setMsg(msg, "Sin conexión: mostramos el último catálogo guardado. Los precios pueden haber cambiado."); } catch (_) { games = []; } }
+    else { games = []; setMsg(msg, "No pudimos cargar los juegos. Revisa tu conexión e intenta de nuevo."); }
+  }
+  box.setAttribute("aria-busy", "false");
+  renderJuegos();
+  const pend = ses.get("dc_pending"); ses.del("dc_pending");
+  if (pend) { try { restaurarSeleccion(JSON.parse(pend)); } catch (_) {} }
+}
+function renderJuegos() {
+  const box = $("#games"); clear(box);
+  if (!games.length) { box.append(h("button", { class: "btn btn-ghost", type: "button", onclick: cargarCatalogo }, "Reintentar")); return; }
+  games.forEach(g => {
+    const b = h("button", { class: "game", type: "button", "aria-pressed": selGame && selGame.id === g.id ? "true" : "false", "data-id": g.id, onclick: () => elegirJuego(g.id) },
+      g.image_url ? h("img", { src: g.image_url, alt: "", loading: "lazy", decoding: "async", width: "320", height: "200", onerror: ev => ev.target.remove() }) : null,
+      h("span", null, g.name));
+    box.append(b);
+  });
+}
+function elegirJuego(id) {
+  const g = games.find(x => x.id === id); if (!g) return;
+  selGame = g; selPack = null;
+  $$("#games .game").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === id ? "true" : "false"));
+  $("#player-id-label").textContent = g.id_label || "ID de jugador";
+  const opts = (g.server_options || []).filter(Boolean), sel = $("#server");
+  clear(sel); opts.forEach(o => sel.append(h("option", { value: o }, o)));
+  $("#server-wrap").hidden = opts.length < 2;
+  $("#step-id").hidden = false; $("#step-pack").hidden = false;
+  renderPacks(); actualizarBuybar();
+}
+function renderPacks() {
+  const box = $("#packs"); clear(box);
+  if (!selGame.products.length) { box.append(h("p", { class: "empty" }, "Este juego aún no tiene paquetes disponibles.")); return; }
+  selGame.products.forEach((p, i) => {
+    const { amt, unit } = amountParts(p.name), t = Math.min(i, 3);
+    const b = h("button", { class: "pack t" + t, type: "button", "aria-pressed": selPack && selPack.id === p.id ? "true" : "false", "data-id": p.id, onclick: () => elegirPack(p.id) },
+      enPromo(p) ? h("span", { class: "promo" }, "Oferta") : null,
+      h("span", { class: "amt" }, amt),
+      h("span", { class: "unit" }, unit),
+      h("span", { class: "price" }, enPromo(p) ? h("s", null, fmt(p.price_cup)) : null, cup(precio(p))));
+    box.append(b);
+  });
+}
+function elegirPack(id) {
+  selPack = selGame.products.find(p => p.id === id) || null;
+  $$("#packs .pack").forEach(b => {
+    const on = b.dataset.id === id; b.setAttribute("aria-pressed", on ? "true" : "false");
+    b.classList.remove("glint"); if (on) { void b.offsetWidth; b.classList.add("glint"); }
+  });
+  actualizarBuybar();
+}
+const idValido = () => { const v = $("#player-id").value.trim(); return v.length >= 3 && v.length <= 40; };
+function actualizarBuybar() {
+  const bar = $("#buybar");
+  if (!selGame || !selPack) { bar.hidden = true; return; }
+  bar.hidden = false;
+  $("#buy-game").textContent = selGame.name;
+  $("#buy-pack").textContent = selPack.name + " · " + cup(precio(selPack));
+  $("#btn-buy").disabled = false;
+}
+function guardarSeleccion() {
+  if (!selGame) return;
+  ses.set("dc_pending", JSON.stringify({ g: selGame.id, p: selPack && selPack.id, pid: $("#player-id").value, sv: $("#server").value }));
+}
+function restaurarSeleccion(o) {
+  if (!o || !o.g) return;
+  elegirJuego(o.g);
+  if (o.pid) $("#player-id").value = o.pid;
+  if (o.sv) $("#server").value = o.sv;
+  if (o.p) elegirPack(o.p);
+}
+
+/* ===== Compra ===== */
+function iniciarCompra() {
+  if (!selGame || !selPack) return;
+  const idEl = $("#player-id");
+  if (!idValido()) {
+    idEl.setAttribute("aria-invalid", "true"); idEl.focus(); toast("Escribe tu " + (selGame.id_label || "ID") + " (entre 3 y 40 caracteres).");
+    $("#step-id").scrollIntoView({ block: "center", behavior: "smooth" }); return;
+  }
+  idEl.removeAttribute("aria-invalid");
+  if (!S) { guardarSeleccion(); abrirLogin(); return; }
+  abrirConfirmacion();
+}
+async function abrirConfirmacion() {
+  const dl = $("#confirm-sum"); clear(dl);
+  const saldo = await cargarSaldo();
+  const precioP = precio(selPack), falta = saldo != null && saldo < precioP;
+  [["Juego", selGame.name], [selGame.id_label || "ID", $("#player-id").value.trim()],
+   selGame.server_options && selGame.server_options.length > 1 ? ["Servidor", $("#server").value] : null,
+   ["Paquete", selPack.name], ["Precio", cup(precioP)], ["Tu saldo", saldo == null ? "…" : cup(saldo)]]
+    .filter(Boolean).forEach(([k, v]) => dl.append(h("dt", null, k), h("dd", null, v)));
+  const m = $("#confirm-msg");
+  setMsg(m, falta ? "Te faltan " + cup(precioP - saldo) + " para esta compra. Recarga tu saldo y vuelve." : "");
+  $("#btn-topup").hidden = !falta; $("#btn-confirm").hidden = !!falta;
+  $("#btn-confirm").disabled = false;
+  $("#dlg-confirm").showModal();
+}
+async function confirmarCompra() {
+  const btn = $("#btn-confirm"); btn.disabled = true; setMsg($("#confirm-msg"), "");
+  try {
+    await rpc("create_order", { p_product_id: selPack.id, p_player_id: $("#player-id").value.trim(), p_server: (selGame.server_options || []).length > 1 ? $("#server").value : ((selGame.server_options || [])[0] || null) });
+    $("#dlg-confirm").close(); toast("Pedido creado. Sigue su estado en Pedidos.");
+    selPack = null; $$("#packs .pack").forEach(b => b.setAttribute("aria-pressed", "false")); actualizarBuybar();
+    cargarSaldo(); go("pedidos");
+  } catch (e) {
+    btn.disabled = false; setMsg($("#confirm-msg"), traducirError(e.message));
+  }
+}
+function traducirError(m) {
+  m = String(m || "");
+  if (/insuficiente/i.test(m)) return "Saldo insuficiente. Recarga tu saldo en Wallet.";
+  if (/suspend/i.test(m)) return "Tu cuenta está suspendida. Escríbenos para revisarla.";
+  if (/JWT|expired|No autenticado/i.test(m)) return "Tu sesión expiró. Vuelve a entrar.";
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return "No hay conexión. Intenta de nuevo cuando tengas internet.";
+  return m || "No se pudo completar. Intenta de nuevo.";
+}
+
+/* ===== Saldo, Wallet ===== */
+async function cargarSaldo() {
+  if (!S || !uid()) return null;
+  try {
+    const r = await api("/rest/v1/wallets?select=available,held&user_id=eq." + uid());
+    const w = (r && r[0]) || { available: 0, held: 0 };
+    $("#saldo-top").textContent = cup(w.available);
+    $("#wal-available").textContent = cup(w.available); $("#wal-held").textContent = cup(w.held);
+    return +w.available;
+  } catch (e) { $("#saldo-top").textContent = "—"; return null; }
+}
+let methods = [], selMethod = null;
+async function cargarWallet() {
+  if (!S) return;
+  cargarSaldo();
+  try {
+    if (!methods.length) methods = await api("/rest/v1/payment_methods?select=id,code,name,currency,rate_to_cup,min_amount,pay_to,instructions&enabled=eq.true&order=sort_order.asc");
+    renderMetodos();
+  } catch (e) { setMsg($("#dep-msg"), traducirError(e.message)); }
+  try {
+    const d = await api("/rest/v1/deposits?select=id,declared_amount,credited_cup,status,review_note,created_at,payment_methods(name,currency)&order=created_at.desc&limit=10");
+    const ul = $("#list-deposits"); clear(ul);
+    if (!d.length) ul.append(h("li", { class: "empty" }, "Aún no has enviado recargas."));
+    d.forEach(x => ul.append(h("li", null,
+      h("span", { class: "t" }, fmt(x.declared_amount) + " " + ((x.payment_methods && x.payment_methods.currency) || "")),
+      h("span", { class: "badge " + x.status }, ({ pendiente: "En revisión", aprobado: "Acreditada", rechazado: "Rechazada" })[x.status] || x.status),
+      h("span", { class: "s" }, ((x.payment_methods && x.payment_methods.name) || "") + " · " + fecha(x.created_at) + (x.review_note ? " · " + x.review_note : "")))));
+  } catch (_) {}
+  try {
+    const t = await api("/rest/v1/wallet_transactions?select=type,amount,balance_after,note,created_at&order=created_at.desc&limit=20");
+    const ul = $("#list-tx"); clear(ul);
+    if (!t.length) ul.append(h("li", { class: "empty" }, "Todavía no hay movimientos."));
+    const nombre = { deposito: "Recarga", compra: "Compra", reembolso: "Reembolso", ajuste: "Ajuste" };
+    t.forEach(x => ul.append(h("li", null,
+      h("span", { class: "t" }, nombre[x.type] || x.type),
+      h("span", { class: "v " + (x.amount > 0 ? "pos" : "neg") }, (x.amount > 0 ? "+" : "") + fmt(x.amount)),
+      h("span", { class: "s" }, fecha(x.created_at) + (x.note ? " · " + x.note : "")),
+      h("span", { class: "s", style: "text-align:right" }, "Saldo " + fmt(x.balance_after)))));
+  } catch (_) {}
+}
+function renderMetodos() {
+  const box = $("#methods"); [...box.children].forEach(c => { if (c.tagName !== "LEGEND") c.remove(); });
+  methods.forEach(m => box.append(h("button", { class: "method", type: "button", "aria-pressed": selMethod && selMethod.id === m.id ? "true" : "false", onclick: () => elegirMetodo(m.id) },
+    h("span", null, m.name), h("span", { class: "muted" }, m.currency))));
+}
+function elegirMetodo(id) {
+  selMethod = methods.find(m => m.id === id);
+  $$("#methods .method").forEach((b, i) => b.setAttribute("aria-pressed", methods[i].id === id ? "true" : "false"));
+  const pi = $("#pay-info"); clear(pi); pi.hidden = false;
+  pi.append(h("span", { class: "muted" }, "Envía tu pago a:"), h("strong", null, selMethod.pay_to || "Te lo indicaremos por soporte"));
+  if (selMethod.instructions) pi.append(h("span", null, selMethod.instructions));
+  if (+selMethod.min_amount > 0) pi.append(h("span", { class: "muted" }, "Mínimo: " + fmt(selMethod.min_amount) + " " + selMethod.currency));
+  $("#dep-amount-label").textContent = "Monto que enviaste (" + selMethod.currency + ")";
+  eqDeposito();
+}
+function eqDeposito() {
+  const el = $("#dep-eq"), v = parseFloat($("#dep-amount").value);
+  if (!selMethod || !(v > 0)) { el.hidden = true; return; }
+  el.hidden = false; el.textContent = selMethod.currency === "CUP" ? "" : "Equivale a unos " + cup(v * selMethod.rate_to_cup) + " (la cifra final la confirma el equipo al revisar).";
+  if (selMethod.currency === "CUP") el.hidden = true;
+}
+async function enviarDeposito(ev) {
+  ev.preventDefault(); const m = $("#dep-msg"); setMsg(m, "");
+  const amount = parseFloat($("#dep-amount").value), ref = $("#dep-ref").value.trim();
+  if (!selMethod) return setMsg(m, "Elige un método de pago.");
+  if (!(amount > 0)) return setMsg(m, "Escribe el monto que enviaste.");
+  if (amount < +selMethod.min_amount) return setMsg(m, "El mínimo para este método es " + fmt(selMethod.min_amount) + " " + selMethod.currency + ".");
+  if (ref.length < 4) return setMsg(m, "Escribe la referencia de la transacción (mínimo 4 caracteres).");
+  const btn = $("#dep-submit"); btn.disabled = true;
+  try {
+    await api("/rest/v1/deposits", { method: "POST", prefer: "return=minimal", body: { user_id: uid(), method_id: selMethod.id, declared_amount: amount, tx_reference: ref } });
+    $("#dep-amount").value = ""; $("#dep-ref").value = ""; $("#dep-eq").hidden = true;
+    setMsg(m, "Recarga enviada. La revisamos y se acredita en tu saldo.", true); cargarWallet();
+  } catch (e) { setMsg(m, traducirError(e.message)); }
+  btn.disabled = false;
+}
+
+/* ===== Pedidos ===== */
+async function cargarPedidos() {
+  if (!S) return;
+  const ul = $("#list-orders");
+  try {
+    const o = await api("/rest/v1/orders?select=id,product_name,price_cup,player_id,server,status,operator_note,created_at&order=created_at.desc&limit=30");
+    clear(ul);
+    if (!o.length) ul.append(h("li", { class: "empty" }, "Todavía no tienes pedidos. Elige un juego en Inicio."));
+    const et = { pendiente: "En cola", procesando: "Procesando", completado: "Entregado", reembolsado: "Reembolsado" };
+    o.forEach(x => ul.append(h("li", null,
+      h("span", { class: "t" }, x.product_name),
+      h("span", { class: "badge " + x.status }, et[x.status] || x.status),
+      h("span", { class: "s" }, "ID " + x.player_id + (x.server ? " · " + x.server : "") + " · " + cup(x.price_cup) + " · " + fecha(x.created_at) + (x.operator_note ? " · " + x.operator_note : "")))));
+  } catch (e) { clear(ul); ul.append(h("li", { class: "empty" }, traducirError(e.message))); }
+}
+
+/* ===== Perfil ===== */
+async function cargarPerfil() {
+  if (!S) return;
+  $("#perfil-email").textContent = (S.user && S.user.email) || "";
+  try {
+    const p = await api("/rest/v1/profiles?select=display_name,whatsapp,telegram&id=eq." + uid());
+    const x = (p && p[0]) || {};
+    $("#pf-name").value = x.display_name || ""; $("#pf-wa").value = x.whatsapp || ""; $("#pf-tg").value = x.telegram || "";
+  } catch (_) {}
+  try {
+    const l = await api("/rest/v1/leads?select=marketing_consent&user_id=eq." + uid());
+    $("#pf-consent").checked = !!(l && l[0] && l[0].marketing_consent);
+  } catch (_) {}
+}
+async function guardarPerfil(ev) {
+  ev.preventDefault(); const m = $("#pf-msg");
+  try {
+    await api("/rest/v1/profiles?id=eq." + uid(), { method: "PATCH", prefer: "return=minimal", body: {
+      display_name: $("#pf-name").value.trim() || null, whatsapp: $("#pf-wa").value.trim() || null, telegram: $("#pf-tg").value.trim() || null } });
+    setMsg(m, "Cambios guardados.", true);
+  } catch (e) { setMsg(m, traducirError(e.message)); }
+}
+async function cambiarConsent() {
+  const on = $("#pf-consent").checked;
+  try { await rpc("registrar_lead", { p_consent: on, p_version: CFG.consentVersion }); toast(on ? "Listo: recibirás nuestras ofertas." : "Te diste de baja de las ofertas."); }
+  catch (e) { $("#pf-consent").checked = !on; toast(traducirError(e.message)); }
+}
+
+/* ===== Router y render ===== */
+const VISTAS = ["inicio", "wallet", "pedidos", "perfil"];
+let vista = "inicio";
+function go(v) { if (location.hash.slice(1) !== v) location.hash = v; else mostrar(); }
+function mostrar() {
+  const v = VISTAS.indexOf(location.hash.slice(1)) >= 0 ? location.hash.slice(1) : "inicio";
+  vista = v;
+  $$("[data-view]").forEach(s => { s.hidden = s.dataset.view !== v; });
+  $$(".tabbar a").forEach(a => { if (a.dataset.go === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  $("#buybar").hidden = v !== "inicio" || !(selGame && selPack);
+  scrollTo(0, 0);
+  render();
+  const hd = $("#view-" + v + " h1"); if (hd) hd.focus({ preventScroll: true });
+}
+function render() {
+  const on = !!S;
+  $("#btn-acceder").hidden = on; $("#chip-saldo").hidden = !on;
+  $$(".view [data-gate]").forEach(g => { g.hidden = on; });
+  $$(".view [data-private]").forEach(p => { p.hidden = !on; });
+  if (!on) return;
+  if (vista === "wallet") safe(cargarWallet, "wallet");
+  if (vista === "pedidos") safe(cargarPedidos, "pedidos");
+  if (vista === "perfil") safe(cargarPerfil, "perfil");
+  safe(cargarSaldo, "saldo");
+}
+
+/* ===== Diálogos ===== */
+function abrirLogin() {
+  setMsg($("#pw-msg"), ""); const d = $("#dlg-login"); if (!d.open) d.showModal();
+}
+async function enviarPassword(ev) {
+  ev.preventDefault(); const m = $("#pw-msg"); setMsg(m, "");
+  const email = $("#pw-email").value.trim(), pass = $("#pw-pass").value;
+  if (!email || !pass) return setMsg(m, "Escribe tu correo y tu contraseña.");
+  try {
+    await loginPassword(email, pass); $("#dlg-login").close(); await registrarLead(); $("#pw-pass").value = "";
+    toast("Sesión iniciada"); render();
+    if (selGame && selPack && vista === "inicio") abrirConfirmacion();
+  } catch (e) { setMsg(m, /invalid/i.test(e.message) ? "Correo o contraseña incorrectos." : traducirError(e.message)); }
+}
+
+/* ===== Instalación (PWA) ===== */
+let evInstall = null;
+const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+function mostrarInstalar() {
+  if (standalone() || store.get("dc_install_off") === "1") return;
+  if (!evInstall && !esIOS()) return;
+  $("#install-card").hidden = false; $("#install-row").hidden = false;
+}
+async function instalar() {
+  if (evInstall) {
+    evInstall.prompt();
+    const r = await evInstall.userChoice.catch(() => null);
+    evInstall = null;
+    if (r && r.outcome === "accepted") { $("#install-card").hidden = true; $("#install-row").hidden = true; toast("Instalando Diamond CUB…"); }
+    else store.set("dc_install_off", "1"), $("#install-card").hidden = true;
+  } else $("#dlg-ios").showModal();
+}
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); evInstall = e; mostrarInstalar(); });
+addEventListener("appinstalled", () => { $("#install-card").hidden = true; $("#install-row").hidden = true; });
+
+/* ===== Arranque ===== */
+function contacto() {
+  const tg = CFG.telegram.replace(/^@/, ""), wa = CFG.whatsapp.replace(/\D/g, "");
+  if (tg) { const a = $("#lnk-tg"); a.href = "https://t.me/" + encodeURIComponent(tg); a.hidden = false; }
+  if (wa) { const a = $("#lnk-wa"); a.href = "https://wa.me/" + wa; a.hidden = false; }
+  $("#contact").hidden = !(tg || wa);
+}
+function eventos() {
+  document.addEventListener("click", e => {
+    const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); go(g.dataset.go); return; }
+    if (e.target.closest("[data-login]")) { abrirLogin(); return; }
+    if (e.target.closest("[data-install]")) { instalar(); }
+  });
+  addEventListener("hashchange", mostrar);
+  $("#btn-acceder").addEventListener("click", abrirLogin);
+  $("#btn-google").addEventListener("click", loginGoogle);
+  $("#form-pw").addEventListener("submit", enviarPassword);
+  $("#btn-buy").addEventListener("click", iniciarCompra);
+  $("#btn-confirm").addEventListener("click", confirmarCompra);
+  $("#btn-topup").addEventListener("click", () => { $("#dlg-confirm").close(); go("wallet"); });
+  $("#player-id").addEventListener("input", e => e.target.removeAttribute("aria-invalid"));
+  $("#form-deposit").addEventListener("submit", enviarDeposito);
+  $("#dep-amount").addEventListener("input", eqDeposito);
+  $("#form-perfil").addEventListener("submit", guardarPerfil);
+  $("#pf-consent").addEventListener("change", cambiarConsent);
+  $("#btn-logout").addEventListener("click", logout);
+  $("#btn-refresh-orders").addEventListener("click", cargarPedidos);
+  addEventListener("online", () => toast("Conexión recuperada"));
+  addEventListener("offline", () => toast("Sin conexión: puedes ver el catálogo guardado"));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && S && vista === "pedidos") cargarPedidos(); });
+}
+async function boot() {
+  loadSession();
+  eventos(); contacto();
+  const vino = await absorberHash();
+  if (vino) { await registrarLead(); toast("Sesión iniciada"); }
+  mostrar();
+  safe(cargarCatalogo, "catalogo");
+  mostrarInstalar();
+  if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("[sw]", e)));
+}
+document.readyState === "loading" ? addEventListener("DOMContentLoaded", boot) : boot();
+})();
