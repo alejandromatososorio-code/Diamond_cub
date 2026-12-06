@@ -39,10 +39,37 @@
 
   <!-- INICIO -->
   <section class="view" id="view-inicio" data-view="inicio" aria-labelledby="h-inicio">
-    <div class="hero">
-      <h1 id="h-inicio" tabindex="-1">Recarga tus juegos sin tarjeta internacional</h1>
-      <p class="lead">Paga en CUP, USDT o saldo móvil. Solo necesitas tu ID de jugador.</p>
-    </div>
+    <h1 id="h-inicio" class="sr-only" tabindex="-1">Diamond CUB: recarga tus juegos sin tarjeta internacional</h1>
+
+    <section class="banner" id="banner" aria-roledescription="carrusel" aria-label="Novedades de Diamond CUB">
+      <div class="banner-track" id="banner-track">
+        <div class="slide s1" role="group" aria-roledescription="diapositiva" aria-label="1 de 3">
+          <p class="kicker">Sin tarjeta internacional</p>
+          <p class="t">Recarga tus juegos en CUP</p>
+          <p class="d">Paga en CUP, USDT o saldo móvil. Solo tu ID de jugador.</p>
+          <button class="btn btn-sm" type="button" data-ir="builder">Elegir juego</button>
+        </div>
+        <div class="slide s2" role="group" aria-roledescription="diapositiva" aria-label="2 de 3">
+          <p class="kicker">Compra segura</p>
+          <p class="t">Nunca te pedimos tu contraseña</p>
+          <p class="d">Solo tu ID, que ves en el perfil de tu juego.</p>
+          <button class="btn btn-sm" type="button" data-ir="h-como">Cómo recargar</button>
+        </div>
+        <div class="slide s3" role="group" aria-roledescription="diapositiva" aria-label="3 de 3">
+          <p class="kicker">Tu dinero protegido</p>
+          <p class="t">Pedido fallido, saldo devuelto</p>
+          <p class="d">Si no se completa, el dinero vuelve a tu saldo.</p>
+          <button class="btn btn-sm" type="button" data-ir="h-conf">Ver detalles</button>
+        </div>
+        <!-- DIAPOSITIVA CON IMAGEN (cuando tengas tus banners, copia este bloque y quita el comentario):
+        <div class="slide slide-img" role="group" aria-roledescription="diapositiva" aria-label="4 de 4">
+          <img src="img/banner-1.webp" alt="Describe aquí la oferta" width="1200" height="600">
+        </div>
+        Si añades diapositivas, actualiza el número "N de M" de cada aria-label. -->
+      </div>
+      <button class="banner-pause" id="banner-pause" type="button" aria-pressed="false" aria-label="Pausar movimiento" title="Pausar movimiento">❚❚</button>
+      <div class="banner-dots" id="banner-dots"></div>
+    </section>
 
     <div class="card install" id="install-card" hidden>
       <p><strong>Instala Diamond CUB</strong> en tu teléfono: abre más rápido y se ve a pantalla completa.</p>
