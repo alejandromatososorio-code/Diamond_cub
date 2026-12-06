@@ -8,8 +8,8 @@
 const CFG = {
   url: "https://gnqcackdgpbyyqsectrg.supabase.co",
   key: "sb_publishable_JeVMdYwJm1ymtEleMrRqbw_4y8dw3qS", // clave pública (publishable)
-  telegram: "AleM3107",   // ej. "tu_usuario" (sin @)
-  whatsapp: "5356799321",   // ej. "5355555555" (código de país + número, solo dígitos)
+  telegram: "",   // ej. "tu_usuario" (sin @)
+  whatsapp: "",   // ej. "5355555555" (código de país + número, solo dígitos)
   consentVersion: "2026-12"
 };
 
@@ -141,6 +141,91 @@ async function registrarLead() {
   catch (e) { console.warn("[lead]", e.message); }
 }
 
+/* ===== Movimiento (accesibilidad): respeta "reducir movimiento" y deja un botón de pausa ===== */
+const sinMov = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let movPausado = false;
+
+/* ===== Banner de novedades: se desliza con el dedo y avanza solo cada pocos segundos ===== */
+function initBanner() {
+  const box = $("#banner"), tr = $("#banner-track"), dots = $("#banner-dots"); if (!box || !tr || !dots) return;
+  const slides = $$(".slide", tr);
+  let idx = 0, timer = 0, tocando = false, encima = false, enfoque = false, hasta = 0;
+  const ancho = () => tr.clientWidth || 1;
+  const marcar = () => $$(".dot", dots).forEach((d, i) => d.setAttribute("aria-current", i === idx ? "true" : "false"));
+  const ir = i => { idx = (i + slides.length) % slides.length; hasta = Date.now() + 900; tr.scrollTo({ left: idx * ancho(), behavior: sinMov ? "auto" : "smooth" }); marcar(); };
+  const parar = () => { clearInterval(timer); timer = 0; };
+  const seguir = () => {
+    parar();
+    if (sinMov || movPausado || document.hidden || tocando || encima || enfoque || slides.length < 2) return;
+    timer = setInterval(() => { if (tr.clientWidth) ir(idx + 1); }, 5500);
+  };
+  slides.forEach((s, i) => dots.append(h("button", { class: "dot", type: "button", "aria-label": "Ir a la diapositiva " + (i + 1), onclick: () => ir(i) })));
+  marcar();
+  tr.addEventListener("scroll", () => { if (Date.now() < hasta) return; const i = Math.round(tr.scrollLeft / ancho()); if (i !== idx) { idx = i; marcar(); } }, { passive: true });
+  tr.addEventListener("touchstart", () => { tocando = true; parar(); }, { passive: true });
+  ["touchend", "touchcancel"].forEach(ev => tr.addEventListener(ev, () => { tocando = false; seguir(); }, { passive: true }));
+  box.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") { encima = true; parar(); } });
+  box.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { encima = false; seguir(); } });
+  box.addEventListener("focusin", e => { let v = false; try { v = e.target.matches(":focus-visible"); } catch (_) {} if (v) { enfoque = true; parar(); } });
+  box.addEventListener("focusout", () => { enfoque = false; seguir(); });
+  box.addEventListener("click", e => {
+    const b = e.target.closest("[data-ir]"); if (!b) return;
+    const t = document.getElementById(b.dataset.ir); if (t) t.scrollIntoView({ block: "start" });
+  });
+  addEventListener("resize", () => tr.scrollTo({ left: idx * ancho(), behavior: "auto" }));
+  document.addEventListener("visibilitychange", seguir);
+  const pb = $("#banner-pause");
+  if (pb) {
+    if (sinMov) pb.hidden = true;
+    pb.addEventListener("click", () => {
+      movPausado = !movPausado;
+      pb.setAttribute("aria-pressed", movPausado ? "true" : "false");
+      pb.textContent = movPausado ? "▶" : "❚❚";
+      seguir();
+    });
+  }
+  seguir();
+}
+
+/* ===== Carrusel de juegos: se mueve solo, se detiene al tocar o deslizar y sigue 2 s después ===== */
+const carr = { box: null, W: 0, pos: 0, base: 2, visible: true, tocando: false, encima: false, enfoque: false, ultimo: 0, t0: 0, listo: false };
+const VEL = 30, ESPERA = 2000; // píxeles por segundo · milisegundos sin tocar antes de seguir
+function medirCarrusel() {
+  const box = carr.box; if (!box) return;
+  const a = box.querySelector(".game:not([data-clon])"), b = box.querySelector(".game[data-clon]");
+  const W = (a && b) ? b.getBoundingClientRect().left - a.getBoundingClientRect().left : 0; // ancho de una vuelta completa
+  if (W <= 0) { carr.W = 0; return; }
+  const primera = !carr.W; carr.W = W;
+  if (primera) { carr.pos = carr.base * W; box.scrollLeft = carr.pos; }
+}
+function carrusel() {
+  const box = $("#games"); if (!box) return;
+  carr.box = box; carr.W = 0; medirCarrusel();
+  if (carr.listo) return; carr.listo = true;
+  const poke = () => { carr.ultimo = performance.now(); };
+  box.addEventListener("touchstart", () => { carr.tocando = true; poke(); }, { passive: true });
+  ["touchend", "touchcancel"].forEach(ev => box.addEventListener(ev, () => { carr.tocando = false; poke(); }, { passive: true }));
+  box.addEventListener("wheel", poke, { passive: true });
+  box.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") carr.encima = true; });
+  box.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") { carr.encima = false; poke(); } });
+  box.addEventListener("focusin", e => { let v = false; try { v = e.target.matches(":focus-visible"); } catch (_) {} carr.enfoque = v; });
+  box.addEventListener("focusout", () => { carr.enfoque = false; poke(); });
+  // Si el movimiento no lo hicimos nosotros, lo hizo la persona: pausa y seguimos desde donde lo dejó.
+  box.addEventListener("scroll", () => { if (Math.abs(box.scrollLeft - carr.pos) > 1.5) { carr.pos = box.scrollLeft; poke(); } }, { passive: true });
+  if ("ResizeObserver" in window) new ResizeObserver(medirCarrusel).observe(box); else addEventListener("resize", medirCarrusel);
+  if ("IntersectionObserver" in window) { carr.visible = false; new IntersectionObserver(es => { carr.visible = es[0].isIntersecting; }).observe(box); }
+  if (!sinMov) requestAnimationFrame(function paso(ts) {
+    requestAnimationFrame(paso);
+    const dt = Math.min(ts - carr.t0, 64); carr.t0 = ts;
+    if (!carr.W || !carr.visible || movPausado || document.hidden || carr.tocando || carr.encima || carr.enfoque || ts - carr.ultimo < ESPERA || !box.clientWidth) return;
+    carr.pos += VEL * dt / 1000;
+    const ini = carr.base * carr.W, fin = ini + carr.W; // la vuelta se normaliza dentro de una sola repetición
+    while (carr.pos >= fin) carr.pos -= carr.W;
+    while (carr.pos < ini) carr.pos += carr.W;
+    box.scrollLeft = carr.pos;
+  });
+}
+
 /* ===== Catálogo ===== */
 let games = [], selGame = null, selPack = null;
 const precio = p => (p.promo_price_cup != null && (!p.promo_ends_at || new Date(p.promo_ends_at) > new Date())) ? +p.promo_price_cup : +p.price_cup;
@@ -165,12 +250,15 @@ async function cargarCatalogo() {
 function renderJuegos() {
   const box = $("#games"); clear(box);
   if (!games.length) { box.append(h("button", { class: "btn btn-ghost", type: "button", onclick: cargarCatalogo }, "Reintentar")); return; }
-  games.forEach(g => {
-    const b = h("button", { class: "game", type: "button", "aria-pressed": selGame && selGame.id === g.id ? "true" : "false", "data-id": g.id, onclick: () => elegirJuego(g.id) },
-      g.image_url ? h("img", { src: g.image_url, alt: "", loading: "lazy", decoding: "async", width: "320", height: "200", onerror: ev => ev.target.remove() }) : null,
-      h("span", null, g.name));
-    box.append(b);
-  });
+  // Para que el carrusel dé la vuelta sin saltos se repiten las tarjetas; las copias no se leen ni se enfocan.
+  const copias = (sinMov || games.length < 2) ? 1 : (games.length >= 8 ? 3 : Math.max(6, Math.ceil(2200 / (games.length * 160))));
+  const tarjeta = (g, clon) => h("button", { class: "game", type: "button", "aria-pressed": selGame && selGame.id === g.id ? "true" : "false", "data-id": g.id,
+      "data-clon": clon ? "1" : null, "aria-hidden": clon ? "true" : null, tabindex: clon ? "-1" : null, onclick: () => elegirJuego(g.id) },
+    g.image_url ? h("img", { src: g.image_url, alt: "", decoding: "async", width: "600", height: "600", onerror: ev => ev.target.remove() }) : null,
+    h("span", null, g.name));
+  for (let k = 0; k < copias; k++) games.forEach(g => box.append(tarjeta(g, k > 0)));
+  carr.base = copias >= 6 ? 2 : 1;
+  carrusel();
 }
 function elegirJuego(id) {
   const g = games.find(x => x.id === id); if (!g) return;
@@ -515,6 +603,7 @@ async function boot() {
   const vino = await absorberHash();
   if (vino) { await registrarLead(); toast("Sesión iniciada"); }
   mostrar();
+  safe(initBanner, "banner");
   safe(cargarCatalogo, "catalogo");
   mostrarInstalar();
   if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("[sw]", e)));
