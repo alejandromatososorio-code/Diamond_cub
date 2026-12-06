@@ -1,5 +1,5 @@
 /* Diamond CUB · service worker. Sube V cuando cambies CSS/JS. */
-const V = "dc-v2";
+const V = "dc-v3";
 const SHELL = ["./", "index.html", "css/styles.css", "js/main.js", "js/admin.js", "manifest.webmanifest", "favicon.svg", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
