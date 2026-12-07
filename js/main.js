@@ -366,7 +366,7 @@ async function cargarSaldo() {
     const r = await api("/rest/v1/wallets?select=available,held&user_id=eq." + uid());
     const w = (r && r[0]) || { available: 0, held: 0 };
     $("#saldo-top").textContent = cup(w.available);
-    $("#wal-available").textContent = cup(w.available); $("#wal-held").textContent = cup(w.held);
+    $("#wal-available").textContent = fmt(w.available); $("#wal-held").textContent = fmt(w.held);
     return +w.available;
   } catch (e) { $("#saldo-top").textContent = "—"; return null; }
 }
