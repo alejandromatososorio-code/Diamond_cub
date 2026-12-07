@@ -94,16 +94,27 @@ const Q_ORD = { pend: "status=in.(pendiente,procesando)&order=created_at.asc", o
 async function pedidos(mi) {
   const o = await api("/rest/v1/orders?select=id,user_id,product_name,price_cup,player_id,server,status,operator_note,created_at,products(games(name,id_label))&" + Q_ORD[fOrd] + "&limit=50");
   const pf = await perfiles(o.map(x => x.user_id));
+  let st = null; const ll = {};
+  try { st = await rpc("provider_status"); } catch (_) {}
+  try {
+    const ids = o.filter(x => x.status === "pendiente" || x.status === "procesando").map(x => x.id);
+    if (ids.length) {
+      const c = await api("/rest/v1/provider_calls?select=order_id,outcome,mode,detail,created_at&order_id=in.(" + ids.join(",") + ")&order=created_at.asc");
+      c.forEach(r => { ll[r.order_id] = r; });
+    }
+  } catch (_) {}
   pintar(mi, [
+    fOrd === "pend" ? bannerProveedor(st) : null,
     pills(FILTROS_ORD, fOrd, k => { fOrd = k; ir("pedidos"); }),
     h("p", { class: "hint" }, fOrd === "pend"
       ? (o.length ? "Hay " + o.length + (o.length === 1 ? " pedido" : " pedidos") + " por entregar. Los más antiguos van primero." : "No hay pedidos por entregar. 🎉")
       : "Últimos " + o.length + " pedidos."),
-    h("ul", { class: "rows" }, o.map(x => tarjetaPedido(x, pf)))
+    h("ul", { class: "rows" }, o.map(x => tarjetaPedido(x, pf, ll[x.id])))
   ]);
 }
-function tarjetaPedido(x, pf) {
+function tarjetaPedido(x, pf, llamada) {
   const g = x.products && x.products.games, p = pf[x.user_id], acc = [];
+  if (x.status === "pendiente" && g && /free\s*fire/i.test(g.name)) acc.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => enviarProv(x) }, "Enviar al proveedor"));
   if (x.status === "pendiente") acc.push(h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => procesar(x) }, "Estoy en ello"));
   if (x.status === "pendiente" || x.status === "procesando") {
     acc.push(h("button", { class: "btn btn-ok btn-sm", type: "button", onclick: () => entregar(x) }, "Marcar entregado"),
@@ -116,7 +127,68 @@ function tarjetaPedido(x, pf) {
     h("div", { class: "kv" }, x.server ? h("span", null, "Servidor: ", h("b", null, x.server)) : null, h("span", null, "Precio: ", h("b", null, cup(x.price_cup))), h("span", null, fecha(x.created_at))),
     h("div", { class: "kv" }, h("span", null, "Cliente: ", h("b", null, nombre(p))), enlacesContacto(p)),
     x.operator_note ? h("div", { class: "kv" }, h("span", null, "Nota: ", h("b", null, x.operator_note))) : null,
+    llamada ? h("div", { class: "kv" }, h("span", null, "Proveedor: ", h("b", null, LBL_PROV[llamada.outcome] || llamada.outcome), llamada.detail && llamada.outcome !== "completado" ? " (" + llamada.detail + ")" : "")) : null,
     acc.length ? h("div", { class: "rc-actions" }, acc) : null);
+}
+/* ===== Proveedor (entrega automática) ===== */
+const LBL_PROV = { enviando: "enviando…", completado: "entregado", procesando: "lo está procesando", rechazado: "rechazado", sin_confirmar: "SIN CONFIRMAR: no lo reenvíes sin revisar con el proveedor", no_enviado: "no se envió" };
+const MSG_RAZON = {
+  sin_clave: "Falta guardar la clave del proveedor en Supabase.",
+  creditos_insuficientes: "No te alcanzan los créditos del proveedor.",
+  id_invalido: "El ID no parece válido (solo números, de 5 a 15 dígitos). Revísalo con el cliente.",
+  pedido_no_pendiente: "Este pedido ya se envió o ya no está en cola.",
+  ya_enviado: "Este pedido ya se envió al proveedor.",
+  sin_proveedor: "Este pedido no se puede enviar por la API.",
+  paquete_no_soportado: "Este paquete no está disponible en la API.",
+  error_interno: "Error interno. Inténtalo de nuevo."
+};
+const MSG_RESULTADO = {
+  completado: "Recarga entregada ✅",
+  procesando: "El proveedor lo está procesando. Revisa en unos minutos.",
+  rechazado: "El proveedor rechazó la recarga. Se devolvió el saldo al cliente.",
+  sin_confirmar: "No hubo confirmación del proveedor. No lo reenvíes: revisa con él primero.",
+  no_enviado: "El proveedor no aceptó el pedido (revisa el ID y tus créditos). Sigue en cola."
+};
+function bannerProveedor(st) {
+  if (!st) return null;
+  const bajo = st.last_credits != null && Number(st.last_credits) <= Number(st.low_credit_alert);
+  const acc = [];
+  if (rol === "admin") {
+    acc.push(h("button", { class: "btn btn-sm" + (st.auto_enabled ? " btn-ghost" : ""), type: "button", onclick: () => cambiarAuto(st, !st.auto_enabled) }, st.auto_enabled ? "Apagar automático" : "Encender automático"),
+             h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => cambiarTope(st) }, "Tope diario"));
+  }
+  return h("div", { class: "rc" },
+    h("p", null, h("strong", null, "Entrega automática (Free Fire): "), st.auto_enabled ? "ACTIVADA" : "APAGADA"),
+    h("p", { class: "muted" }, "Créditos del proveedor: ", h("b", null, st.last_credits == null ? "aún sin datos" : fmt(st.last_credits)),
+      " · Hoy en automático: ", h("b", null, st.used_today + " de " + st.daily_credit_cap), " créditos."),
+    bajo ? h("p", { class: "msg" }, "Te quedan pocos créditos con el proveedor. Recarga créditos pronto.") : null,
+    !st.auto_enabled && st.last_error ? h("p", { class: "msg" }, "Último problema: " + st.last_error) : null,
+    acc.length ? h("div", { class: "rc-actions" }, acc) : null);
+}
+async function cambiarAuto(st, on) {
+  const r = await pedir({
+    titulo: on ? "Encender entrega automática" : "Apagar entrega automática",
+    texto: on ? "Los pedidos de Free Fire de 110, 341 y 572 diamantes se recargarán solos al comprarse, gastando créditos de tu proveedor."
+              : "Los pedidos volverán a quedar en cola para que los entregues tú.",
+    boton: on ? "Encender" : "Apagar", peligro: !on });
+  if (!r) return;
+  try { await rpc("set_provider_settings", { p_auto: on, p_cap: st.daily_credit_cap, p_low: st.low_credit_alert }); toast(on ? "Automático encendido" : "Automático apagado"); ir("pedidos"); }
+  catch (e) { toast(traducirError(e.message)); }
+}
+async function cambiarTope(st) {
+  const r = await pedir({ titulo: "Tope diario", texto: "Máximo de créditos que se pueden gastar en automático cada día.", monto: st.daily_credit_cap, montoEtiqueta: "Créditos por día", boton: "Guardar" });
+  if (!r) return;
+  try { await rpc("set_provider_settings", { p_auto: st.auto_enabled, p_cap: Math.round(r.monto), p_low: st.low_credit_alert }); toast("Tope guardado"); ir("pedidos"); }
+  catch (e) { toast(traducirError(e.message)); }
+}
+async function enviarProv(x) {
+  const r = await pedir({ titulo: "Enviar al proveedor", texto: "Se recargará " + x.product_name + " al ID " + x.player_id + " y se gastarán créditos de tu proveedor. Esto no se puede deshacer.", boton: "Enviar" });
+  if (!r) return;
+  try {
+    const j = await api("/functions/v1/provider-recharge", { method: "POST", body: { order_id: x.id, manual: true } });
+    toast(j && j.sent ? (MSG_RESULTADO[j.outcome] || "Enviado.") : (MSG_RAZON[j && j.reason] || "No se pudo enviar."));
+  } catch (e) { toast(traducirError(e.message)); }
+  ir("pedidos");
 }
 async function procesar(x) {
   try { await rpc("set_order_status", { p_order_id: x.id, p_status: "procesando", p_note: null }); toast("Pedido marcado como en proceso"); ir("pedidos"); }

@@ -339,10 +339,23 @@ async function abrirConfirmacion() {
   $("#btn-confirm").disabled = false;
   $("#dlg-confirm").showModal();
 }
+/* Entrega automática (Free Fire, paquetes habilitados). Si no aplica o falla, el pedido queda en cola para entregarlo a mano. */
+function enviarAlProveedor(orderId) {
+  if (!orderId) return;
+  tokenValido().then(t => {
+    if (!t) return null;
+    return fetch(CFG.url + "/functions/v1/provider-recharge", {
+      method: "POST",
+      headers: { apikey: CFG.key, Authorization: "Bearer " + t, "Content-Type": "application/json" },
+      body: JSON.stringify({ order_id: orderId })
+    });
+  }).then(() => { if (S && vista === "pedidos") cargarPedidos(); }).catch(() => {});
+}
 async function confirmarCompra() {
   const btn = $("#btn-confirm"); btn.disabled = true; setMsg($("#confirm-msg"), "");
   try {
-    await rpc("create_order", { p_product_id: selPack.id, p_player_id: $("#player-id").value.trim(), p_server: (selGame.server_options || []).length > 1 ? $("#server").value : ((selGame.server_options || [])[0] || null) });
+    const pedidoId = await rpc("create_order", { p_product_id: selPack.id, p_player_id: $("#player-id").value.trim(), p_server: (selGame.server_options || []).length > 1 ? $("#server").value : ((selGame.server_options || [])[0] || null) });
+    enviarAlProveedor(pedidoId);
     $("#dlg-confirm").close(); toast("Pedido creado. Sigue su estado en Pedidos.");
     selPack = null; $$("#packs .pack").forEach(b => b.setAttribute("aria-pressed", "false")); actualizarBuybar();
     cargarSaldo(); go("pedidos");
