@@ -408,7 +408,9 @@ function elegirMetodo(id) {
   selMethod = methods.find(m => m.id === id);
   $$("#methods .method").forEach((b, i) => b.setAttribute("aria-pressed", methods[i].id === id ? "true" : "false"));
   const pi = $("#pay-info"); clear(pi); pi.hidden = false;
-  pi.append(h("span", { class: "muted" }, "Envía tu pago a:"), h("strong", null, selMethod.pay_to || "Te lo indicaremos por soporte"));
+  const dest = selMethod.pay_to || "";
+  pi.append(h("span", { class: "muted" }, "Envía tu pago a:"), h("strong", null,
+    /^https:\/\/[^\s]+$/.test(dest) ? h("a", { href: dest, target: "_blank", rel: "noopener noreferrer" }, dest) : (dest || "Te lo indicaremos por soporte")));
   if (selMethod.instructions) pi.append(h("span", null, selMethod.instructions));
   if (+selMethod.min_amount > 0) pi.append(h("span", { class: "muted" }, "Mínimo: " + fmt(selMethod.min_amount) + " " + selMethod.currency));
   $("#dep-amount-label").textContent = "Monto que enviaste (" + selMethod.currency + ")";
