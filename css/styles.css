@@ -217,7 +217,8 @@ dialog h2{font-size:1.3rem;margin:0 2rem .5rem 0}
 
 /* 9 · Reduced motion (solo lo intrusivo) */
 @media(prefers-reduced-motion:reduce){.skel{animation:none}.dot::before{transition:none}.pack.glint::after{animation:none}html{scroll-behavior:auto}
-  .slide.act::before,.slide.act::after,.bg-gem-glow,.view.enter,.tabbar a[aria-current="page"] svg,.bg-gem.nogl .bg-gem-fallback{animation:none!important}
+  .slide.act::before,.slide.act::after,.view.enter,.tabbar a[aria-current="page"] svg,.bg-gem *{animation:none!important}
+  .art-mote,.art-ripple,.art-spark{display:none}
   .js [data-reveal]{opacity:1;transform:none;transition:none}.tab-ind{transition:none}}
 
 /* 10 · Panel de gestión */
@@ -249,18 +250,37 @@ dialog h2{font-size:1.3rem;margin:0 2rem .5rem 0}
 .game-card>h3{font-family:var(--display);font-size:1.1rem;margin-bottom:.5rem}
 .rc a.lnk{color:var(--gem);text-decoration:underline}
 
-/* 11 · Diamante de fondo (fijo, detrás de todo; el movimiento lo hace js/gem.js en WebGL) */
-.bg-gem{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;--gs:min(138vw,86vh,880px)}
-@supports(height:1svh){.bg-gem{--gs:min(138vw,86svh,880px)}}
-.bg-gem-glow{position:absolute;left:50%;top:48%;width:var(--gs);height:var(--gs);transform:translate(-50%,-50%);
-  background:radial-gradient(closest-side,rgba(85,208,255,.17),rgba(169,139,255,.08) 55%,transparent 72%);animation:breathe 8s ease-in-out infinite alternate;transition:opacity 1.2s}
-.bg-gem-fallback{position:absolute;left:50%;top:48%;width:calc(var(--gs)*.62);aspect-ratio:1;transform:translate(-50%,-50%);opacity:.3;transition:opacity 1.2s}
-.bg-gem canvas{position:absolute;left:50%;top:48%;width:var(--gs);height:var(--gs);transform:translate(-50%,-50%);opacity:0;transition:opacity 1.4s ease}
-.bg-gem.ready canvas{opacity:1}
+/* 11 · Fondo: ilustración del diamante (fija) + animaciones SOLO de transform/opacity.
+   Esas dos propiedades las anima la tarjeta gráfica (compositor), por eso no se paran ni se entrecortan al hacer scroll. */
+.bg-gem{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.bg-gem-glow{position:absolute;left:50%;top:48%;width:min(130vw,900px);aspect-ratio:1;transform:translate(-50%,-50%);
+  background:radial-gradient(closest-side,rgba(85,208,255,.15),rgba(169,139,255,.07) 55%,transparent 72%);transition:opacity 1.2s}
+.bg-gem-fallback{position:absolute;left:50%;top:48%;width:min(80vw,520px);aspect-ratio:1;transform:translate(-50%,-50%);opacity:.3;transition:opacity 1.2s}
+.bg-art{position:absolute;left:50%;top:50%;width:max(100vw,46.2vh);aspect-ratio:852/1846;transform:translate(-50%,-50%);opacity:0;transition:opacity 1.4s ease}
+.bg-gem.ready .bg-art{opacity:1}
 .bg-gem.ready .bg-gem-fallback,.bg-gem.ready .bg-gem-glow{opacity:0}
-.bg-gem.nogl .bg-gem-fallback{animation:fakespin 8s ease-in-out infinite}
-@keyframes breathe{from{opacity:.55;transform:translate(-50%,-50%) scale(.96)}to{opacity:1;transform:translate(-50%,-50%) scale(1.04)}}
-@keyframes fakespin{0%,100%{transform:translate(-50%,-50%) scaleX(1)}50%{transform:translate(-50%,-50%) scaleX(.2)}}
+.bg-zoom{position:absolute;inset:0;transform-origin:50% 48%;perspective:900px;animation:artzoom 18s ease-in-out infinite alternate}
+.bg-img{position:absolute;inset:0;width:100%;height:100%;display:block}
+@keyframes artzoom{from{transform:scale(1)}to{transform:scale(1.045)}}
+/* rayo de luz y ondas bajo el diamante */
+.art-beam{position:absolute;left:50.4%;width:6%;margin-left:-3%;background:radial-gradient(ellipse closest-side,rgba(170,225,255,.5),rgba(120,200,255,.18) 55%,transparent);animation:beam 5.5s ease-in-out infinite alternate}
+.art-beam.b1{top:7%;height:28%}.art-beam.b2{top:63%;height:12%}
+@keyframes beam{from{opacity:.3;transform:scaleX(.75)}to{opacity:.9;transform:scaleX(1.2)}}
+.art-ripple{position:absolute;left:50%;top:71.5%;width:74%;aspect-ratio:3.6/1;margin:-10.3% 0 0 -37%;border:1.5px solid rgba(110,205,255,.6);border-radius:50%;opacity:0;animation:ripple 4.6s ease-out var(--dl,0s) infinite}
+@keyframes ripple{0%{opacity:.85;transform:scale(.3)}100%{opacity:0;transform:scale(1.15)}}
+/* cometas que orbitan el diamante (círculo inclinado en 3D que gira: el punto recorre una elipse) */
+.art-orbit{position:absolute;left:50%;top:47%;width:98%;aspect-ratio:1;margin:-49% 0 0 -49%}
+.art-orbit svg{display:block;width:100%;height:100%;animation:orbit 9s linear infinite}
+.art-orbit.o1{transform:rotateX(74deg) rotateZ(-14deg)}
+.art-orbit.o2{width:78%;margin:-39% 0 0 -39%;transform:rotateX(76deg) rotateZ(16deg)}
+.art-orbit.o2 svg{animation-duration:13s;animation-direction:reverse}
+@keyframes orbit{to{transform:rotate(360deg)}}
+/* destellos en las facetas */
+.art-spark{position:absolute;left:var(--x);top:var(--y);width:var(--s);aspect-ratio:1;margin:calc(var(--s)/-2) 0 0 calc(var(--s)/-2);opacity:0;animation:twinkle var(--d,4s) ease-in-out var(--dl,0s) infinite}
+@keyframes twinkle{0%,100%{opacity:0;transform:scale(.1) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
+/* mini diamantes que suben despacio por toda la pantalla */
+.art-mote{position:absolute;left:var(--x);bottom:-30px;width:var(--s);height:var(--s);opacity:0;animation:rise var(--d,24s) linear var(--dl,0s) infinite}
+@keyframes rise{0%{opacity:0;transform:translate(0,0) rotate(0)}8%{opacity:.7}90%{opacity:.5}100%{opacity:0;transform:translate(var(--sx,0),-112vh) rotate(var(--r,180deg))}}
 
 /* 12 · Movimiento de entrada (una sola vez) */
 .view.enter{animation:viewIn .45s var(--ease-out) backwards}
