@@ -8,8 +8,8 @@
 const CFG = {
   url: "https://gnqcackdgpbyyqsectrg.supabase.co",
   key: "sb_publishable_JeVMdYwJm1ymtEleMrRqbw_4y8dw3qS", // clave pública (publishable)
-  telegram: "",   // ej. "tu_usuario" (sin @)
-  whatsapp: "",   // ej. "5355555555" (código de país + número, solo dígitos)
+  telegram: "AleM3107",   // usuario de Telegram (sin @)
+  whatsapp: "5356799321",   // código de país + número, solo dígitos
   consentVersion: "2026-12"
 };
 
@@ -27,8 +27,10 @@ const ses = {
   set(k, v) { try { sessionStorage.setItem(k, v); } catch (_) {} },
   del(k) { try { sessionStorage.removeItem(k); } catch (_) {} }
 };
-const fmt = n => Number(n || 0).toLocaleString("es", { maximumFractionDigits: 2 });
-const cup = n => fmt(n) + " CUP";
+// Miles con punto y decimales con coma, siempre (en "es" el 1100 salía sin punto y el 11000 con punto)
+const fmt = n => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }).replace(/,/g, "§").replace(/\./g, ",").replace(/§/g, ".");
+const cup = n => fmt(n) + " CUP"; // solo lo usa el panel de gestión
+const ico = html => { const t = document.createElement("template"); t.innerHTML = html; return t.content.firstChild; }; // solo con textos fijos del código
 const fecha = s => { try { return new Date(s).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" }); } catch (_) { return ""; } };
 // Crea nodos sin innerHTML: todo texto entra como texto (evita XSS con datos de la base).
 const h = (tag, attrs, ...kids) => {
@@ -151,7 +153,7 @@ function initBanner() {
   const slides = $$(".slide", tr);
   let idx = 0, timer = 0, tocando = false, encima = false, enfoque = false, hasta = 0;
   const ancho = () => tr.clientWidth || 1;
-  const marcar = () => $$(".dot", dots).forEach((d, i) => d.setAttribute("aria-current", i === idx ? "true" : "false"));
+  const marcar = () => { $$(".dot", dots).forEach((d, i) => d.setAttribute("aria-current", i === idx ? "true" : "false")); slides.forEach((x, i) => x.classList.toggle("act", i === idx)); };
   const ir = i => { idx = (i + slides.length) % slides.length; hasta = Date.now() + 900; tr.scrollTo({ left: idx * ancho(), behavior: sinMov ? "auto" : "smooth" }); marcar(); };
   const parar = () => { clearInterval(timer); timer = 0; };
   const seguir = () => {
@@ -174,16 +176,6 @@ function initBanner() {
   });
   addEventListener("resize", () => tr.scrollTo({ left: idx * ancho(), behavior: "auto" }));
   document.addEventListener("visibilitychange", seguir);
-  const pb = $("#banner-pause");
-  if (pb) {
-    if (sinMov) pb.hidden = true;
-    pb.addEventListener("click", () => {
-      movPausado = !movPausado;
-      pb.setAttribute("aria-pressed", movPausado ? "true" : "false");
-      pb.textContent = movPausado ? "▶" : "❚❚";
-      seguir();
-    });
-  }
   seguir();
 }
 
@@ -280,7 +272,7 @@ function renderPacks() {
       enPromo(p) ? h("span", { class: "promo" }, "Oferta") : null,
       h("span", { class: "amt" }, amt),
       h("span", { class: "unit" }, unit),
-      h("span", { class: "price" }, enPromo(p) ? h("s", null, fmt(p.price_cup)) : null, cup(precio(p))));
+      h("span", { class: "price" }, enPromo(p) ? h("s", null, fmt(p.price_cup)) : null, fmt(precio(p))));
     box.append(b);
   });
 }
@@ -288,7 +280,7 @@ function elegirPack(id) {
   selPack = selGame.products.find(p => p.id === id) || null;
   $$("#packs .pack").forEach(b => {
     const on = b.dataset.id === id; b.setAttribute("aria-pressed", on ? "true" : "false");
-    b.classList.remove("glint"); if (on) { void b.offsetWidth; b.classList.add("glint"); }
+    b.classList.remove("glint"); if (on) { void b.offsetWidth; b.classList.add("glint"); const r = b.getBoundingClientRect(); chispas(r.left + r.width / 2, r.top + r.height / 2); }
   });
   actualizarBuybar();
 }
@@ -298,7 +290,7 @@ function actualizarBuybar() {
   if (!selGame || !selPack) { bar.hidden = true; return; }
   bar.hidden = false;
   $("#buy-game").textContent = selGame.name;
-  $("#buy-pack").textContent = selPack.name + " · " + cup(precio(selPack));
+  $("#buy-pack").textContent = selPack.name + " · " + fmt(precio(selPack));
   $("#btn-buy").disabled = false;
 }
 function guardarSeleccion() {
@@ -331,10 +323,10 @@ async function abrirConfirmacion() {
   const precioP = precio(selPack), falta = saldo != null && saldo < precioP;
   [["Juego", selGame.name], [selGame.id_label || "ID", $("#player-id").value.trim()],
    selGame.server_options && selGame.server_options.length > 1 ? ["Servidor", $("#server").value] : null,
-   ["Paquete", selPack.name], ["Precio", cup(precioP)], ["Tu saldo", saldo == null ? "…" : cup(saldo)]]
+   ["Paquete", selPack.name], ["Precio", fmt(precioP)], ["Tu saldo", saldo == null ? "…" : fmt(saldo)]]
     .filter(Boolean).forEach(([k, v]) => dl.append(h("dt", null, k), h("dd", null, v)));
   const m = $("#confirm-msg");
-  setMsg(m, falta ? "Te faltan " + cup(precioP - saldo) + " para esta compra. Recarga tu saldo y vuelve." : "");
+  setMsg(m, falta ? "Te faltan " + fmt(precioP - saldo) + " para esta compra. Recarga tu saldo y vuelve." : "");
   $("#btn-topup").hidden = !falta; $("#btn-confirm").hidden = !!falta;
   $("#btn-confirm").disabled = false;
   $("#dlg-confirm").showModal();
@@ -356,7 +348,7 @@ async function confirmarCompra() {
   try {
     const pedidoId = await rpc("create_order", { p_product_id: selPack.id, p_player_id: $("#player-id").value.trim(), p_server: (selGame.server_options || []).length > 1 ? $("#server").value : ((selGame.server_options || [])[0] || null) });
     enviarAlProveedor(pedidoId);
-    $("#dlg-confirm").close(); toast("Pedido creado. Sigue su estado en Pedidos.");
+    $("#dlg-confirm").close(); toast("Pedido creado. Sigue su estado en Pedidos."); chispas(innerWidth / 2, innerHeight * 0.55, 16);
     selPack = null; $$("#packs .pack").forEach(b => b.setAttribute("aria-pressed", "false")); actualizarBuybar();
     cargarSaldo(); go("pedidos");
   } catch (e) {
@@ -378,8 +370,8 @@ async function cargarSaldo() {
   try {
     const r = await api("/rest/v1/wallets?select=available,held&user_id=eq." + uid());
     const w = (r && r[0]) || { available: 0, held: 0 };
-    $("#saldo-top").textContent = cup(w.available);
-    $("#wal-available").textContent = fmt(w.available); $("#wal-held").textContent = fmt(w.held);
+    contarA($("#saldo-top"), +w.available);
+    contarA($("#wal-available"), +w.available); $("#wal-held").textContent = fmt(w.held);
     return +w.available;
   } catch (e) { $("#saldo-top").textContent = "—"; return null; }
 }
@@ -417,14 +409,56 @@ function renderMetodos() {
   methods.forEach(m => box.append(h("button", { class: "method", type: "button", "aria-pressed": selMethod && selMethod.id === m.id ? "true" : "false", onclick: () => elegirMetodo(m.id) },
     h("span", null, m.name), h("span", { class: "muted" }, m.currency))));
 }
+/* Copiar al portapapeles (con plan B para navegadores viejos) */
+async function copiar(txt) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(txt); return true; } } catch (_) {}
+  try {
+    const t = h("textarea", { readonly: "", "aria-hidden": "true", style: "position:fixed;top:0;left:0;opacity:0" }); t.value = txt;
+    document.body.append(t); t.select(); t.setSelectionRange(0, txt.length);
+    const ok = document.execCommand("copy"); t.remove(); return ok;
+  } catch (_) { return false; }
+}
+const IC_COPIAR = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+const IC_OK = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+// Detecta enlaces, direcciones de billetera, números de tarjeta y teléfonos dentro de un texto
+const RE_COPIA = /(https:\/\/[^\s]+)|(0x[a-fA-F0-9]{40})|(\b\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}\b|\b\d{16}\b)|((?:\+\d{1,3}[ -]?)?\b\d{8,10}\b)/g;
+function botonCopiar(valor, etiqueta, grande) {
+  const b = h("button", { class: "btn btn-sm cp-btn" + (grande ? "" : " cp-mini"), type: "button", "aria-label": "Copiar " + etiqueta + " " + valor });
+  const poner = (ok) => { clear(b); b.append(ico(ok ? IC_OK : IC_COPIAR), h("span", null, ok ? "¡Copiado!" : "Copiar")); b.classList.toggle("btn-ok", ok); };
+  poner(false);
+  b.addEventListener("click", async () => {
+    const ok = await copiar(valor);
+    if (!ok) { toast("No se pudo copiar. Mantén pulsado el texto para copiarlo."); return; }
+    poner(true); toast("Copiado: " + etiqueta);
+    clearTimeout(b._t); b._t = setTimeout(() => poner(false), 1800);
+  });
+  return b;
+}
+// Convierte un texto en nodos: el texto normal queda igual y cada dato copiable lleva su botón
+function conCopia(texto, grande) {
+  const out = []; let i = 0, m; RE_COPIA.lastIndex = 0;
+  while ((m = RE_COPIA.exec(texto))) {
+    if (m.index > i) out.push(texto.slice(i, m.index));
+    let valor = m[0], etiqueta = "dato", vista = m[0];
+    if (m[1]) etiqueta = "enlace";
+    else if (m[2]) etiqueta = "dirección";
+    else if (m[3]) { etiqueta = "número de tarjeta"; valor = m[0].replace(/\D/g, ""); }
+    else { etiqueta = "número de teléfono"; valor = m[0].replace(/\D/g, ""); if (/^53\d{8}$/.test(valor)) valor = valor.slice(2); }
+    const dato = m[1] ? h("a", { href: m[0], target: "_blank", rel: "noopener noreferrer" }, vista) : h("code", null, vista);
+    out.push(h("span", { class: grande ? "cp-main" : "cp-chip" }, h("span", { class: "val" }, dato), botonCopiar(valor, etiqueta, grande)));
+    i = m.index + m[0].length;
+  }
+  if (i < texto.length) out.push(texto.slice(i));
+  return out;
+}
 function elegirMetodo(id) {
   selMethod = methods.find(m => m.id === id);
   $$("#methods .method").forEach((b, i) => b.setAttribute("aria-pressed", methods[i].id === id ? "true" : "false"));
   const pi = $("#pay-info"); clear(pi); pi.hidden = false;
   const dest = selMethod.pay_to || "";
-  pi.append(h("span", { class: "muted" }, "Envía tu pago a:"), h("strong", null,
-    /^https:\/\/[^\s]+$/.test(dest) ? h("a", { href: dest, target: "_blank", rel: "noopener noreferrer" }, dest) : (dest || "Te lo indicaremos por soporte")));
-  if (selMethod.instructions) pi.append(h("span", null, selMethod.instructions));
+  pi.append(h("span", { class: "lbl" }, "Envía tu pago a:"));
+  pi.append(h("div", { class: "cp-dest" }, dest ? conCopia(dest, true) : "Te lo indicaremos por soporte"));
+  if (selMethod.instructions) pi.append(h("p", { class: "cp-txt" }, conCopia(selMethod.instructions, false)));
   if (+selMethod.min_amount > 0) pi.append(h("span", { class: "muted" }, "Mínimo: " + fmt(selMethod.min_amount) + " " + selMethod.currency));
   $("#dep-amount-label").textContent = "Monto que enviaste (" + selMethod.currency + ")";
   eqDeposito();
@@ -432,7 +466,7 @@ function elegirMetodo(id) {
 function eqDeposito() {
   const el = $("#dep-eq"), v = parseFloat($("#dep-amount").value);
   if (!selMethod || !(v > 0)) { el.hidden = true; return; }
-  el.hidden = false; el.textContent = selMethod.currency === "CUP" ? "" : "Equivale a unos " + cup(v * selMethod.rate_to_cup) + " (la cifra final la confirma el equipo al revisar).";
+  el.hidden = false; el.textContent = selMethod.currency === "CUP" ? "" : "Equivale a unos " + fmt(v * selMethod.rate_to_cup) + " de saldo (la cifra final la confirma el equipo al revisar).";
   if (selMethod.currency === "CUP") el.hidden = true;
 }
 async function enviarDeposito(ev) {
@@ -463,7 +497,7 @@ async function cargarPedidos() {
     o.forEach(x => ul.append(h("li", null,
       h("span", { class: "t" }, x.product_name),
       h("span", { class: "badge " + x.status }, et[x.status] || x.status),
-      h("span", { class: "s" }, "ID " + x.player_id + (x.server ? " · " + x.server : "") + " · " + cup(x.price_cup) + " · " + fecha(x.created_at) + (x.operator_note ? " · " + x.operator_note : "")))));
+      h("span", { class: "s" }, "ID " + x.player_id + (x.server ? " · " + x.server : "") + " · " + fmt(x.price_cup) + " · " + fecha(x.created_at) + (x.operator_note ? " · " + x.operator_note : "")))));
   } catch (e) { clear(ul); ul.append(h("li", { class: "empty" }, traducirError(e.message))); }
 }
 
@@ -501,7 +535,7 @@ const esStaff = () => rol === "admin" || rol === "operador";
 async function detectarRol() {
   try { const p = await api("/rest/v1/profiles?select=role&id=eq." + uid()); rol = (p && p[0] && p[0].role) || "cliente"; }
   catch (_) { rol = "cliente"; }
-  $("#tab-admin").hidden = !esStaff();
+  $("#tab-admin").hidden = !esStaff(); posTab();
   if (vista === "admin") abrirAdmin();
 }
 function abrirAdmin() {
@@ -518,6 +552,44 @@ function abrirAdmin() {
 // Herramientas que comparte con js/admin.js
 window.DC = { h, clear, $, $$, api, rpc, fmt, cup, fecha, toast, setMsg, traducirError };
 
+/* ===== Efectos ligeros (solo transform/opacity; se apagan con "reducir movimiento") ===== */
+function contarA(el, to) {
+  const desde = parseFloat(el.dataset.v);
+  el.dataset.v = to;
+  if (sinMov || !(desde >= 0) || desde === to) { el.textContent = fmt(to); return; }
+  const t0 = performance.now(), D = 700;
+  (function paso(t) { const p = Math.min((t - t0) / D, 1), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(desde + (to - desde) * e); if (p < 1) requestAnimationFrame(paso); })(t0);
+}
+function chispas(x, y, n) {
+  if (sinMov) return; n = n || 10;
+  const c = h("div", { class: "burst", "aria-hidden": "true", style: "left:" + x + "px;top:" + y + "px" });
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * 6.283 + Math.random() * .5, d = 36 + Math.random() * 38;
+    c.append(h("i", { style: "--dx:" + Math.round(Math.cos(a) * d) + "px;--dy:" + Math.round(Math.sin(a) * d) + "px;--r:" + Math.round(Math.random() * 200) + "deg" }));
+  }
+  document.body.append(c); setTimeout(() => c.remove(), 950);
+}
+function initReveal() {
+  const els = $$("[data-reveal]"); if (!els.length) return;
+  if (!("IntersectionObserver" in window) || sinMov) { els.forEach(e => e.classList.add("on")); return; }
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("on"); io.unobserve(e.target); } }), { threshold: .01, rootMargin: "0px 0px -2% 0px" });
+  els.forEach(e => io.observe(e));
+  setTimeout(() => els.forEach(e => { if (e.getBoundingClientRect().top < innerHeight) e.classList.add("on"); }), 3000);
+}
+function posTab() {
+  const nav = $(".tabbar"); if (!nav) return;
+  const tabs = $$(".tabbar a").filter(a => !a.hidden), i = tabs.findIndex(a => a.dataset.go === vista);
+  nav.style.setProperty("--n", tabs.length || 4); nav.style.setProperty("--i", Math.max(0, i));
+}
+// El diamante 3D de fondo se descarga después de pintar la pantalla y solo si el teléfono no pide ahorrar datos
+function cargarFondo() {
+  const f = new URLSearchParams(location.search).get("fx"), c = navigator.connection || {};
+  if (c.saveData || /2g/.test(c.effectiveType || "") || f === "lite") return; // queda el diamante estático del CSS
+  const go = () => { const sc = document.createElement("script"); sc.src = "js/gem.js"; sc.async = true; sc.onerror = () => console.warn("[gem]"); document.head.appendChild(sc); };
+  const run = () => ("requestIdleCallback" in window) ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 900);
+  document.readyState === "complete" ? run() : addEventListener("load", run, { once: true });
+}
+
 /* ===== Router y render ===== */
 const VISTAS = ["inicio", "wallet", "pedidos", "perfil", "admin"];
 let vista = "inicio";
@@ -529,6 +601,8 @@ function mostrar() {
   $$(".tabbar a").forEach(a => { if (a.dataset.go === v) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   $("#buybar").hidden = v !== "inicio" || !(selGame && selPack);
   scrollTo(0, 0);
+  const sec = $("#view-" + v); if (sec && !sinMov) { sec.classList.remove("enter"); void sec.offsetWidth; sec.classList.add("enter"); }
+  posTab();
   render();
   const hd = $("#view-" + v + " h1"); if (hd) hd.focus({ preventScroll: true });
 }
@@ -618,7 +692,7 @@ async function boot() {
   const vino = await absorberHash();
   if (vino) { await registrarLead(); toast("Sesión iniciada"); }
   mostrar();
-  safe(initBanner, "banner");
+  safe(initBanner, "banner"); safe(initReveal, "reveal"); safe(cargarFondo, "fondo");
   safe(cargarCatalogo, "catalogo");
   mostrarInstalar();
   if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("[sw]", e)));
