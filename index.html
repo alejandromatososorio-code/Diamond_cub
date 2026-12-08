@@ -24,13 +24,32 @@
 <body>
 <a class="skip-link" href="#main">Saltar al contenido</a>
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="gem-sym" viewBox="0 0 100 100"><path fill="#aaeeff" d="M30 30h20l-8 15z"/><path fill="#78d6ff" d="M50 30h20l-12 15z"/><path fill="#60c4f6" d="M30 30l12 15H15z"/><path fill="#46a6e8" d="M70 30l15 15H58z"/><path fill="#cdf6ff" d="M50 30l8 15H42z"/><path fill="#368ce0" d="M15 45h27l8 40z"/><path fill="#58b0f0" d="M42 45h16l-8 40z"/><path fill="#2668c4" d="M58 45h27L50 85z"/></symbol></svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="spark-sym" viewBox="0 0 24 24" style="color:#dff4ff"><circle cx="12" cy="12" r="7" fill="currentColor" opacity=".16"/><path d="M12 1l1.1 9.9L23 12l-9.9 1.1L12 23l-1.1-9.9L1 12l9.9-1.1z" fill="currentColor"/></symbol><symbol id="gem-sym" viewBox="0 0 100 100"><path fill="#aaeeff" d="M30 30h20l-8 15z"/><path fill="#78d6ff" d="M50 30h20l-12 15z"/><path fill="#60c4f6" d="M30 30l12 15H15z"/><path fill="#46a6e8" d="M70 30l15 15H58z"/><path fill="#cdf6ff" d="M50 30l8 15H42z"/><path fill="#368ce0" d="M15 45h27l8 40z"/><path fill="#58b0f0" d="M42 45h16l-8 40z"/><path fill="#2668c4" d="M58 45h27L50 85z"/></symbol></svg>
 
-<!-- Fondo: diamante 3D fijo (WebGL propio en js/gem.js). Si no hay WebGL se queda el diamante del logo. -->
+<!-- Fondo fijo: ilustración del diamante + animaciones que solo usan transform/opacity (corren en la tarjeta gráfica y no se paran al hacer scroll). La imagen se carga después de pintar la pantalla (js/main.js). -->
 <div class="bg-gem" id="bg-gem" aria-hidden="true">
   <div class="bg-gem-glow"></div>
   <svg class="bg-gem-fallback" viewBox="0 0 100 100" focusable="false"><use href="#gem-sym"/></svg>
-  <canvas id="gem-canvas" width="2" height="2"></canvas>
+  <div class="bg-art">
+    <div class="bg-zoom">
+      <img class="bg-img" id="bg-img" alt="" width="720" height="1560" decoding="async">
+      <div class="art-beam b1"></div><div class="art-beam b2"></div>
+      <div class="art-ripple" style="--dl:0s"></div><div class="art-ripple" style="--dl:-2.2s"></div>
+      <div class="art-orbit o1"><svg viewBox="0 0 100 100" focusable="false"><g fill="none" stroke="#7fd4ff" stroke-width="2" stroke-linecap="round"><path d="M50 2A48 48 0 0 1 97 40" opacity=".08"/><path d="M97 40A48 48 0 0 1 85 79" opacity=".2"/><path d="M85 79A48 48 0 0 1 56 97.5" opacity=".42"/><path d="M56 97.5A48 48 0 0 1 28 92" opacity=".7"/></g><defs><radialGradient id="hg1"><stop offset="0" stop-color="#eafaff"/><stop offset=".35" stop-color="#7fd4ff" stop-opacity=".55"/><stop offset="1" stop-color="#7fd4ff" stop-opacity="0"/></radialGradient></defs><circle cx="28" cy="92" r="9" fill="url(#hg1)"/></svg></div>
+      <div class="art-orbit o2"><svg viewBox="0 0 100 100" focusable="false"><g fill="none" stroke="#ffcf7a" stroke-width="2" stroke-linecap="round"><path d="M50 2A48 48 0 0 1 97 40" opacity=".08"/><path d="M97 40A48 48 0 0 1 85 79" opacity=".2"/><path d="M85 79A48 48 0 0 1 56 97.5" opacity=".42"/><path d="M56 97.5A48 48 0 0 1 28 92" opacity=".7"/></g><defs><radialGradient id="hg2"><stop offset="0" stop-color="#fff4dc"/><stop offset=".35" stop-color="#ffcf7a" stop-opacity=".55"/><stop offset="1" stop-color="#ffcf7a" stop-opacity="0"/></radialGradient></defs><circle cx="28" cy="92" r="9" fill="url(#hg2)"/></svg></div>
+      <svg class="art-spark" style="--x:50%;--y:35.6%;--s:6.5%;--d:3.6s;--dl:0s" viewBox="0 0 24 24" focusable="false"><use href="#spark-sym"/></svg>
+      <svg class="art-spark" style="--x:26%;--y:39%;--s:4.5%;--d:4.2s;--dl:-1.1s" viewBox="0 0 24 24" focusable="false"><use href="#spark-sym"/></svg>
+      <svg class="art-spark" style="--x:76%;--y:39.5%;--s:4.5%;--d:3.9s;--dl:-2.3s" viewBox="0 0 24 24" focusable="false"><use href="#spark-sym"/></svg>
+      <svg class="art-spark" style="--x:11.5%;--y:43%;--s:5%;--d:4.8s;--dl:-0.6s" viewBox="0 0 24 24" focusable="false"><use href="#spark-sym" style="color:#ffe3a6"/></svg>
+      <svg class="art-spark" style="--x:88.5%;--y:43%;--s:5%;--d:4.4s;--dl:-3s" viewBox="0 0 24 24" focusable="false"><use href="#spark-sym"/></svg>
+      <svg class="art-spark" style="--x:50.4%;--y:62.8%;--s:5.5%;--d:3.4s;--dl:-1.7s" viewBox="0 0 24 24" focusable="false"><use href="#spark-sym"/></svg>
+    </div>
+  </div>
+  <svg class="art-mote" style="--x:14%;--s:16px;--d:23s;--dl:-4s;--sx:30px;--r:200deg" viewBox="0 0 100 100" focusable="false"><use href="#gem-sym"/></svg>
+  <svg class="art-mote" style="--x:82%;--s:22px;--d:29s;--dl:-13s;--sx:-40px;--r:-160deg" viewBox="0 0 100 100" focusable="false"><use href="#gem-sym"/></svg>
+  <svg class="art-mote" style="--x:40%;--s:12px;--d:19s;--dl:-9s;--sx:24px;--r:180deg" viewBox="0 0 100 100" focusable="false"><use href="#gem-sym"/></svg>
+  <svg class="art-mote" style="--x:64%;--s:18px;--d:26s;--dl:-20s;--sx:-28px;--r:220deg" viewBox="0 0 100 100" focusable="false"><use href="#gem-sym"/></svg>
+  <svg class="art-mote" style="--x:92%;--s:11px;--d:21s;--dl:-1s;--sx:-18px;--r:140deg" viewBox="0 0 100 100" focusable="false"><use href="#gem-sym"/></svg>
 </div>
 
 <header class="top">
