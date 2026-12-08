@@ -30,6 +30,9 @@ const ses = {
 // Miles con punto y decimales con coma, siempre (en "es" el 1100 salía sin punto y el 11000 con punto)
 const fmt = n => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }).replace(/,/g, "§").replace(/\./g, ",").replace(/§/g, ".");
 const cup = n => fmt(n) + " CUP"; // solo lo usa el panel de gestión
+// En pantalla todo se muestra en CRÉDITOS: 1 crédito = 1100 unidades internas (así 110 💎 = 1, 341 = 3, 572 = 5, 1166 = 10, 2398 = 20, 6160 = 50)
+const CREDITO = 1100;
+const cr = n => fmt(Number(n || 0) / CREDITO);
 const ico = html => { const t = document.createElement("template"); t.innerHTML = html; return t.content.firstChild; }; // solo con textos fijos del código
 const fecha = s => { try { return new Date(s).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" }); } catch (_) { return ""; } };
 // Crea nodos sin innerHTML: todo texto entra como texto (evita XSS con datos de la base).
@@ -272,7 +275,7 @@ function renderPacks() {
       enPromo(p) ? h("span", { class: "promo" }, "Oferta") : null,
       h("span", { class: "amt" }, amt),
       h("span", { class: "unit" }, unit),
-      h("span", { class: "price" }, enPromo(p) ? h("s", null, fmt(p.price_cup)) : null, fmt(precio(p))));
+      h("span", { class: "price" }, enPromo(p) ? h("s", null, cr(p.price_cup)) : null, cr(precio(p))));
     box.append(b);
   });
 }
@@ -290,7 +293,7 @@ function actualizarBuybar() {
   if (!selGame || !selPack) { bar.hidden = true; return; }
   bar.hidden = false;
   $("#buy-game").textContent = selGame.name;
-  $("#buy-pack").textContent = selPack.name + " · " + fmt(precio(selPack));
+  $("#buy-pack").textContent = selPack.name + " · " + cr(precio(selPack));
   $("#btn-buy").disabled = false;
 }
 function guardarSeleccion() {
@@ -323,10 +326,10 @@ async function abrirConfirmacion() {
   const precioP = precio(selPack), falta = saldo != null && saldo < precioP;
   [["Juego", selGame.name], [selGame.id_label || "ID", $("#player-id").value.trim()],
    selGame.server_options && selGame.server_options.length > 1 ? ["Servidor", $("#server").value] : null,
-   ["Paquete", selPack.name], ["Precio", fmt(precioP)], ["Tu saldo", saldo == null ? "…" : fmt(saldo)]]
+   ["Paquete", selPack.name], ["Precio", cr(precioP)], ["Tu saldo", saldo == null ? "…" : cr(saldo)]]
     .filter(Boolean).forEach(([k, v]) => dl.append(h("dt", null, k), h("dd", null, v)));
   const m = $("#confirm-msg");
-  setMsg(m, falta ? "Te faltan " + fmt(precioP - saldo) + " para esta compra. Recarga tu saldo y vuelve." : "");
+  setMsg(m, falta ? "Te faltan " + cr(precioP - saldo) + " para esta compra. Recarga tu saldo y vuelve." : "");
   $("#btn-topup").hidden = !falta; $("#btn-confirm").hidden = !!falta;
   $("#btn-confirm").disabled = false;
   $("#dlg-confirm").showModal();
@@ -370,8 +373,8 @@ async function cargarSaldo() {
   try {
     const r = await api("/rest/v1/wallets?select=available,held&user_id=eq." + uid());
     const w = (r && r[0]) || { available: 0, held: 0 };
-    contarA($("#saldo-top"), +w.available);
-    contarA($("#wal-available"), +w.available); $("#wal-held").textContent = fmt(w.held);
+    contarA($("#saldo-top"), +w.available / CREDITO);
+    contarA($("#wal-available"), +w.available / CREDITO); $("#wal-held").textContent = cr(w.held);
     return +w.available;
   } catch (e) { $("#saldo-top").textContent = "—"; return null; }
 }
@@ -399,9 +402,9 @@ async function cargarWallet() {
     const nombre = { deposito: "Recarga", compra: "Compra", reembolso: "Reembolso", ajuste: "Ajuste" };
     t.forEach(x => ul.append(h("li", null,
       h("span", { class: "t" }, nombre[x.type] || x.type),
-      h("span", { class: "v " + (x.amount > 0 ? "pos" : "neg") }, (x.amount > 0 ? "+" : "") + fmt(x.amount)),
+      h("span", { class: "v " + (x.amount > 0 ? "pos" : "neg") }, (x.amount > 0 ? "+" : "") + cr(x.amount)),
       h("span", { class: "s" }, fecha(x.created_at) + (x.note ? " · " + x.note : "")),
-      h("span", { class: "s", style: "text-align:right" }, "Saldo " + fmt(x.balance_after)))));
+      h("span", { class: "s", style: "text-align:right" }, "Saldo " + cr(x.balance_after)))));
   } catch (_) {}
 }
 function renderMetodos() {
@@ -466,8 +469,7 @@ function elegirMetodo(id) {
 function eqDeposito() {
   const el = $("#dep-eq"), v = parseFloat($("#dep-amount").value);
   if (!selMethod || !(v > 0)) { el.hidden = true; return; }
-  el.hidden = false; el.textContent = selMethod.currency === "CUP" ? "" : "Equivale a unos " + fmt(v * selMethod.rate_to_cup) + " de saldo (la cifra final la confirma el equipo al revisar).";
-  if (selMethod.currency === "CUP") el.hidden = true;
+  el.hidden = false; el.textContent = "Equivale a unos " + cr(v * selMethod.rate_to_cup) + " créditos (la cifra final la confirma el equipo al revisar).";
 }
 async function enviarDeposito(ev) {
   ev.preventDefault(); const m = $("#dep-msg"); setMsg(m, "");
@@ -497,7 +499,7 @@ async function cargarPedidos() {
     o.forEach(x => ul.append(h("li", null,
       h("span", { class: "t" }, x.product_name),
       h("span", { class: "badge " + x.status }, et[x.status] || x.status),
-      h("span", { class: "s" }, "ID " + x.player_id + (x.server ? " · " + x.server : "") + " · " + fmt(x.price_cup) + " · " + fecha(x.created_at) + (x.operator_note ? " · " + x.operator_note : "")))));
+      h("span", { class: "s" }, "ID " + x.player_id + (x.server ? " · " + x.server : "") + " · " + cr(x.price_cup) + " · " + fecha(x.created_at) + (x.operator_note ? " · " + x.operator_note : "")))));
   } catch (e) { clear(ul); ul.append(h("li", { class: "empty" }, traducirError(e.message))); }
 }
 
@@ -581,12 +583,12 @@ function posTab() {
   const tabs = $$(".tabbar a").filter(a => !a.hidden), i = tabs.findIndex(a => a.dataset.go === vista);
   nav.style.setProperty("--n", tabs.length || 4); nav.style.setProperty("--i", Math.max(0, i));
 }
-// El diamante 3D de fondo se descarga después de pintar la pantalla y solo si el teléfono no pide ahorrar datos
+// La ilustración de fondo (~50 KB) se descarga DESPUÉS de pintar la pantalla y solo si no hay ahorro de datos
 function cargarFondo() {
-  const f = new URLSearchParams(location.search).get("fx"), c = navigator.connection || {};
-  if (c.saveData || /2g/.test(c.effectiveType || "") || f === "lite") return; // queda el diamante estático del CSS
-  const go = () => { const sc = document.createElement("script"); sc.src = "js/gem.js"; sc.async = true; sc.onerror = () => console.warn("[gem]"); document.head.appendChild(sc); };
-  const run = () => ("requestIdleCallback" in window) ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 900);
+  const f = new URLSearchParams(location.search).get("fx"), c = navigator.connection || {}, root = $("#bg-gem"), img = $("#bg-img");
+  if (!root || !img || c.saveData || /2g/.test(c.effectiveType || "") || f === "lite") return; // queda el diamante del logo en CSS
+  const go = () => { img.onload = () => root.classList.add("ready"); img.onerror = () => console.warn("[fondo]"); img.src = "img/fondo.webp"; };
+  const run = () => ("requestIdleCallback" in window) ? requestIdleCallback(go, { timeout: 2500 }) : setTimeout(go, 700);
   document.readyState === "complete" ? run() : addEventListener("load", run, { once: true });
 }
 
