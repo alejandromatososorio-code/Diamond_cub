@@ -24,13 +24,22 @@
 <body>
 <a class="skip-link" href="#main">Saltar al contenido</a>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="gem-sym" viewBox="0 0 100 100"><path fill="#aaeeff" d="M30 30h20l-8 15z"/><path fill="#78d6ff" d="M50 30h20l-12 15z"/><path fill="#60c4f6" d="M30 30l12 15H15z"/><path fill="#46a6e8" d="M70 30l15 15H58z"/><path fill="#cdf6ff" d="M50 30l8 15H42z"/><path fill="#368ce0" d="M15 45h27l8 40z"/><path fill="#58b0f0" d="M42 45h16l-8 40z"/><path fill="#2668c4" d="M58 45h27L50 85z"/></symbol></svg>
+
+<!-- Fondo: diamante 3D fijo (WebGL propio en js/gem.js). Si no hay WebGL se queda el diamante del logo. -->
+<div class="bg-gem" id="bg-gem" aria-hidden="true">
+  <div class="bg-gem-glow"></div>
+  <svg class="bg-gem-fallback" viewBox="0 0 100 100" focusable="false"><use href="#gem-sym"/></svg>
+  <canvas id="gem-canvas" width="2" height="2"></canvas>
+</div>
+
 <header class="top">
   <a class="brand" href="#inicio" data-go="inicio" aria-label="Diamond CUB, inicio">
     <svg class="gem" viewBox="0 0 100 100" aria-hidden="true"><path fill="#aaeeff" d="M30 30h20l-8 15z"/><path fill="#78d6ff" d="M50 30h20l-12 15z"/><path fill="#60c4f6" d="M30 30l12 15H15z"/><path fill="#46a6e8" d="M70 30l15 15H58z"/><path fill="#cdf6ff" d="M50 30l8 15H42z"/><path fill="#368ce0" d="M15 45h27l8 40z"/><path fill="#58b0f0" d="M42 45h16l-8 40z"/><path fill="#2668c4" d="M58 45h27L50 85z"/></svg>
     <span>Diamond CUB</span>
   </a>
   <div class="top-actions">
-    <button class="chip" id="chip-saldo" type="button" data-go="wallet" hidden>Saldo <b id="saldo-top">…</b></button>
+    <button class="chip" id="chip-saldo" type="button" data-go="wallet" hidden><svg class="chip-gem" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><use href="#gem-sym"/></svg><span class="chip-l">Saldo</span> <b id="saldo-top">…</b></button>
     <button class="btn btn-sm" id="btn-acceder" type="button">Acceder</button>
   </div>
 </header>
@@ -46,7 +55,7 @@
         <div class="slide s1" role="group" aria-roledescription="diapositiva" aria-label="1 de 3">
           <p class="kicker">Sin tarjeta internacional</p>
           <p class="t">Recarga tus juegos en CUP</p>
-          <p class="d">Paga en CUP, USDT, MLC, QvaPay o saldo móvil. Solo tu ID de jugador.</p>
+          <p class="d">Paga en CUP, USDT, MLC, QvaPay o saldo móvil. Solo tu ID.</p>
           <button class="btn btn-sm" type="button" data-ir="builder">Elegir juego</button>
         </div>
         <div class="slide s2" role="group" aria-roledescription="diapositiva" aria-label="2 de 3">
@@ -67,7 +76,6 @@
         </div>
         Si añades diapositivas, actualiza el número "N de M" de cada aria-label. -->
       </div>
-      <button class="banner-pause" id="banner-pause" type="button" aria-pressed="false" aria-label="Pausar movimiento" title="Pausar movimiento">❚❚</button>
       <div class="banner-dots" id="banner-dots"></div>
     </section>
 
@@ -102,17 +110,21 @@
       </div>
     </div>
 
-    <section class="block" aria-labelledby="h-conf">
+    <section class="block" data-reveal aria-labelledby="h-conf">
       <h2 id="h-conf">Compra con tranquilidad</h2>
       <ul class="trust">
         <li>Nunca pedimos la contraseña de tu juego, solo tu ID.</li>
         <li>Tu saldo y cada movimiento quedan registrados.</li>
         <li>Si un pedido no se completa, el dinero vuelve a tu saldo.</li>
-        <li>Soporte directo por Telegram y WhatsApp.</li>
+        <li class="trust-support">Soporte directo por
+          <a class="sbtn tg" href="https://t.me/AleM3107" target="_blank" rel="noopener noreferrer" aria-label="Escribir por Telegram a @AleM3107"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21.5 3.2 2.8 10.4l5.6 2.2 10-6.2-8.2 7.6v5.8l3-3.6 4.6 3.4z"/></svg>Telegram</a>
+          y
+          <a class="sbtn wa" href="https://wa.me/5356799321?text=Hola%2C%20necesito%20ayuda%20con%20Diamond%20CUB" target="_blank" rel="noopener noreferrer" aria-label="Escribir por WhatsApp al +53 56799321"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3a9 9 0 0 0-7.7 13.6L3 21l4.5-1.2A9 9 0 1 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><path d="M9 7.8c-.6.6-.9 1.4-.5 2.5.8 2 2.9 4.1 5 5 1 .4 1.8.1 2.4-.5l.4-.7-1.9-1.2-.9.7c-1-.4-2-1.4-2.4-2.4l.7-.9-1.2-1.9z" fill="currentColor"/></svg>WhatsApp</a>.
+        </li>
       </ul>
     </section>
 
-    <section class="block" aria-labelledby="h-como">
+    <section class="block" data-reveal aria-labelledby="h-como">
       <h2 id="h-como">Cómo recargar</h2>
       <ol class="steps">
         <li><strong>Crea tu cuenta.</strong> Entra con tu cuenta de Google.</li>
@@ -121,7 +133,7 @@
       </ol>
     </section>
 
-    <section class="block" aria-labelledby="h-faq">
+    <section class="block" data-reveal aria-labelledby="h-faq">
       <h2 id="h-faq">Preguntas frecuentes</h2>
       <details><summary>¿Dónde encuentro mi ID de jugador?</summary><p>Dentro del juego, en la pantalla de tu perfil. Cada juego lo llama distinto (ID, UID, usuario): al elegir el juego te mostramos el nombre correcto.</p></details>
       <details><summary>¿Cuánto tarda mi recarga?</summary><p>Cada pedido lo entregamos nosotros a mano. En la pestaña Pedidos ves en qué estado está: en cola, procesando o entregado.</p></details>
@@ -229,6 +241,7 @@
 </div>
 
 <nav class="tabbar" aria-label="Principal">
+  <span class="tab-ind" aria-hidden="true"></span>
   <a href="#inicio" data-go="inicio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Inicio</span></a>
   <a href="#wallet" data-go="wallet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l2-3h12v3M16 14h2"/></svg><span>Wallet</span></a>
   <a href="#pedidos" data-go="pedidos"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg><span>Pedidos</span></a>
