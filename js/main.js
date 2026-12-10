@@ -657,7 +657,7 @@ async function cargarFeed() {
       const nom = String(x.nombre || "Cliente"), ini = nom.charAt(0).toUpperCase(), k = nom.charCodeAt(0) % 3, cred = Number(x.creditos) || 0;
       ul.append(h("li", { class: nuevos ? "new" : null, style: nuevos ? "animation-delay:" + (i * 55) + "ms" : null },
         h("span", { class: "av a" + k, "aria-hidden": "true" }, ini),
-        h("div", { class: "who" }, h("strong", null, nom), h("span", null, (x.juego ? x.juego + " · " : "") + (x.paquete || ""))),
+        h("div", { class: "who" }, h("strong", null, nom), h("span", null, (x.juego && !String(x.paquete || "").startsWith(x.juego) ? x.juego + " · " : "") + (x.paquete || ""))),
         h("div", { class: "rt" }, h("b", { class: "amt" }, credN(cred)), h("time", { datetime: x.t }, hace(x.t)))));
     });
     $("#live-hoy").textContent = String(+r.hoy || 0);
