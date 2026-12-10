@@ -13,7 +13,7 @@ as $$
   order by m.sort_order;
 $$;
 
--- 2) Últimas 10 compras ENTREGADAS, con el nombre tapado (2 letras + •••), sin ID de jugador ni correo
+-- 2) Últimas 10 compras ENTREGADAS, con el PRIMER nombre del cliente (nunca apellido), sin ID de jugador ni correo
 create or replace function public.compras_recientes()
 returns jsonb
 language sql stable security definer set search_path = public
@@ -33,7 +33,7 @@ as $$
       select jsonb_agg(jsonb_build_object(
         't', u.completed_at,
         'nombre', case when coalesce(btrim(p.display_name), '') = '' then 'Cliente'
-                       else left(split_part(btrim(p.display_name), ' ', 1), 2) || '•••' end,
+                       else left(split_part(btrim(p.display_name), ' ', 1), 16) end,
         'juego', g.name,
         'paquete', u.product_name,
         'creditos', round(u.price_cup / 1100, 2)
