@@ -71,19 +71,22 @@
 
     <section class="banner" id="banner" aria-roledescription="carrusel" aria-label="Novedades de Diamond CUB">
       <div class="banner-track" id="banner-track">
-        <div class="slide s1" role="group" aria-roledescription="diapositiva" aria-label="1 de 3">
+        <div class="slide s1 has-img" role="group" aria-roledescription="diapositiva" aria-label="1 de 3">
+          <img class="slide-bg" src="img/banner-recarga.webp" alt="" width="960" height="360" decoding="async" fetchpriority="high">
           <p class="kicker">Sin tarjeta internacional</p>
           <p class="t">Recarga tus juegos en CUP</p>
           <p class="d">Paga en CUP, USDT, MLC, QvaPay o saldo móvil. Solo tu ID.</p>
           <button class="btn btn-sm" type="button" data-ir="builder">Elegir juego</button>
         </div>
-        <div class="slide s2" role="group" aria-roledescription="diapositiva" aria-label="2 de 3">
+        <div class="slide s2 has-img" role="group" aria-roledescription="diapositiva" aria-label="2 de 3">
+          <img class="slide-bg" src="img/banner-seguridad.webp" alt="" width="960" height="360" loading="lazy" decoding="async">
           <p class="kicker">Compra segura</p>
           <p class="t">Nunca te pedimos tu contraseña</p>
           <p class="d">Solo tu ID, que ves en el perfil de tu juego.</p>
           <button class="btn btn-sm" type="button" data-ir="h-como">Cómo recargar</button>
         </div>
-        <div class="slide s3" role="group" aria-roledescription="diapositiva" aria-label="3 de 3">
+        <div class="slide s3 has-img" role="group" aria-roledescription="diapositiva" aria-label="3 de 3">
+          <img class="slide-bg" src="img/banner-reembolso.webp" alt="" width="960" height="360" loading="lazy" decoding="async">
           <p class="kicker">Tu dinero protegido</p>
           <p class="t">Pedido fallido, saldo devuelto</p>
           <p class="d">Si no se completa, el dinero vuelve a tu saldo.</p>
@@ -126,8 +129,39 @@
       <div id="step-pack" hidden>
         <h2 class="step"><span class="n">3</span> Elige tu paquete</h2>
         <div class="packs" id="packs"></div>
+        <p class="hint pack-note">¿Cuánto vale un crédito? <a href="#precios" data-scroll="precios">Ver precios por método de pago</a></p>
       </div>
     </div>
+
+    <section class="block credit" id="precios" data-reveal aria-labelledby="h-precios">
+      <h2 id="h-precios">¿Cuánto cuesta un crédito?</h2>
+      <p class="sub">Recargas tu saldo en créditos con el método que prefieras y los usas para comprar paquetes. Toca un método y calcula cuánto enviar.</p>
+      <p class="pr-head">1 crédito equivale a</p>
+      <div class="pr-list" id="pr-list" role="group" aria-label="Precio de 1 crédito por método de pago"></div>
+      <div class="calc card">
+        <div class="calc-head"><svg class="chip-gem" viewBox="0 0 100 100" aria-hidden="true" focusable="false"><use href="#gem-sym"/></svg><strong>Calculadora de créditos</strong></div>
+        <div class="calc-grid">
+          <div class="field"><label for="cc-cred">Quiero recibir</label><div class="inp"><input id="cc-cred" type="number" inputmode="decimal" min="0" step="any" placeholder="Ej. 10"><span class="suf">créditos</span></div></div>
+          <div class="field"><label for="cc-pay" id="cc-pay-l">Debo enviar</label><div class="inp"><input id="cc-pay" type="number" inputmode="decimal" min="0" step="any" placeholder="Ej. 11000"><span class="suf" id="cc-unit">CUP</span></div></div>
+        </div>
+        <div class="qk" id="cc-chips" role="group" aria-label="Cantidades rápidas de créditos"></div>
+        <p class="calc-res" id="cc-res" aria-live="polite"></p>
+        <p class="hint">Cantidad orientativa: el equipo confirma la cifra final al revisar tu pago. <a class="lnk" href="#wallet" data-go="wallet">Ir a recargar saldo</a></p>
+      </div>
+    </section>
+
+    <section class="block live" id="vivo" aria-labelledby="h-vivo" hidden>
+      <div class="live-card card">
+        <div class="live-head">
+          <div>
+            <h2 id="h-vivo">Compras recientes</h2>
+            <p class="live-sub"><i class="dot-live" aria-hidden="true"></i>En vivo · cada minuto</p>
+          </div>
+          <div class="live-count"><span>Entregadas hoy</span><b id="live-hoy">0</b></div>
+        </div>
+        <ul class="live-list" id="live-list"></ul>
+      </div>
+    </section>
 
     <section class="block" data-reveal aria-labelledby="h-conf">
       <h2 id="h-conf">Compra con tranquilidad</h2>
