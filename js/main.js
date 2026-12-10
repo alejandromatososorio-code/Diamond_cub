@@ -28,11 +28,17 @@ const ses = {
   del(k) { try { sessionStorage.removeItem(k); } catch (_) {} }
 };
 // Miles con punto y decimales con coma, siempre (en "es" el 1100 salía sin punto y el 11000 con punto)
-const fmt = n => Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }).replace(/,/g, "§").replace(/\./g, ",").replace(/§/g, ".");
+const sepEs = t => t.replace(/,/g, "§").replace(/\./g, ",").replace(/§/g, ".");
+const fmt = n => sepEs(Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 }));
+const fmtD = (n, d) => sepEs(Number(n || 0).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })); // decimales fijos (7,20)
 const cup = n => fmt(n) + " CUP"; // solo lo usa el panel de gestión
 // En pantalla todo se muestra en CRÉDITOS: 1 crédito = 1100 unidades internas (así 110 💎 = 1, 341 = 3, 572 = 5, 1166 = 10, 2398 = 20, 6160 = 50)
 const CREDITO = 1100;
 const cr = n => fmt(Number(n || 0) / CREDITO);
+// "1 crédito", "3 créditos", "0,5 créditos": la palabra va siempre junto al número
+const palabraCr = v => (v === 1 ? "crédito" : "créditos");
+const credN = v => fmt(v) + " " + palabraCr(v);           // v ya está en créditos
+const credTxt = n => credN(Number(n || 0) / CREDITO);     // n en unidades internas (price_cup)
 const ico = html => { const t = document.createElement("template"); t.innerHTML = html; return t.content.firstChild; }; // solo con textos fijos del código
 const fecha = s => { try { return new Date(s).toLocaleString("es", { dateStyle: "medium", timeStyle: "short" }); } catch (_) { return ""; } };
 // Crea nodos sin innerHTML: todo texto entra como texto (evita XSS con datos de la base).
@@ -275,7 +281,8 @@ function renderPacks() {
       enPromo(p) ? h("span", { class: "promo" }, "Oferta") : null,
       h("span", { class: "amt" }, amt),
       h("span", { class: "unit" }, unit),
-      h("span", { class: "price" }, enPromo(p) ? h("s", null, cr(p.price_cup)) : null, cr(precio(p))));
+      h("span", { class: "price" }, enPromo(p) ? h("s", null, cr(p.price_cup)) : null,
+        h("b", { class: "pn" }, cr(precio(p))), h("span", { class: "pu" }, " " + palabraCr(precio(p) / CREDITO))));
     box.append(b);
   });
 }
@@ -293,7 +300,7 @@ function actualizarBuybar() {
   if (!selGame || !selPack) { bar.hidden = true; return; }
   bar.hidden = false;
   $("#buy-game").textContent = selGame.name;
-  $("#buy-pack").textContent = selPack.name + " · " + cr(precio(selPack));
+  $("#buy-pack").textContent = selPack.name + " · " + credTxt(precio(selPack));
   $("#btn-buy").disabled = false;
 }
 function guardarSeleccion() {
@@ -326,10 +333,10 @@ async function abrirConfirmacion() {
   const precioP = precio(selPack), falta = saldo != null && saldo < precioP;
   [["Juego", selGame.name], [selGame.id_label || "ID", $("#player-id").value.trim()],
    selGame.server_options && selGame.server_options.length > 1 ? ["Servidor", $("#server").value] : null,
-   ["Paquete", selPack.name], ["Precio", cr(precioP)], ["Tu saldo", saldo == null ? "…" : cr(saldo)]]
+   ["Paquete", selPack.name], ["Precio", credTxt(precioP)], ["Tu saldo", saldo == null ? "…" : credTxt(saldo)]]
     .filter(Boolean).forEach(([k, v]) => dl.append(h("dt", null, k), h("dd", null, v)));
   const m = $("#confirm-msg");
-  setMsg(m, falta ? "Te faltan " + cr(precioP - saldo) + " para esta compra. Recarga tu saldo y vuelve." : "");
+  setMsg(m, falta ? "Te faltan " + credTxt(precioP - saldo) + " para esta compra. Recarga tu saldo y vuelve." : "");
   $("#btn-topup").hidden = !falta; $("#btn-confirm").hidden = !!falta;
   $("#btn-confirm").disabled = false;
   $("#dlg-confirm").showModal();
@@ -462,6 +469,10 @@ function elegirMetodo(id) {
   pi.append(h("span", { class: "lbl" }, "Envía tu pago a:"));
   pi.append(h("div", { class: "cp-dest" }, dest ? conCopia(dest, true) : "Te lo indicaremos por soporte"));
   if (selMethod.instructions) pi.append(h("p", { class: "cp-txt" }, conCopia(selMethod.instructions, false)));
+  if (+selMethod.rate_to_cup > 0) {
+    const pc = Math.round(CREDITO / +selMethod.rate_to_cup * 100) / 100, q = precios.find(x => x.code === selMethod.code);
+    pi.append(h("span", { class: "pr-hint" }, "Precio: 1 crédito = " + fmtD(pc, Number.isInteger(pc) ? 0 : 2) + " " + (q ? q.unit : selMethod.currency)));
+  }
   if (+selMethod.min_amount > 0) pi.append(h("span", { class: "muted" }, "Mínimo: " + fmt(selMethod.min_amount) + " " + selMethod.currency));
   $("#dep-amount-label").textContent = "Monto que enviaste (" + selMethod.currency + ")";
   eqDeposito();
@@ -553,6 +564,112 @@ function abrirAdmin() {
 }
 // Herramientas que comparte con js/admin.js
 window.DC = { h, clear, $, $$, api, rpc, fmt, cup, fecha, toast, setMsg, traducirError };
+
+/* ===== Precio del crédito y calculadora =====
+   Los precios salen de la base de datos (función precios_credito). Si no responde, se usan estos valores de respaldo:
+   cámbialos aquí si algún día cambian tus tasas y aún no has actualizado la base. */
+const PRECIOS_BASE = [
+  { code: "cup_transfer", label: "CUP (transferencia)", unit: "CUP", price: 1100 },
+  { code: "usdt_bep20", label: "USDT", unit: "USDT", price: 0.85 },
+  { code: "mobile_balance", label: "Saldo móvil", unit: "de saldo", price: 255 },
+  { code: "mlc", label: "MLC", unit: "MLC", price: 7.2 },
+  { code: "qvapay_qusd", label: "QvaPay", unit: "QUSD", price: 1.2 }
+];
+let precios = PRECIOS_BASE.map(x => Object.assign({}, x)), pSel = 0, ultimoCalc = "cred";
+const dPrecio = p => (Number.isInteger(p.price) ? 0 : 2);
+const r2 = x => Math.round(x * 100) / 100;
+const fmtM = (m, p) => (dPrecio(p) === 0 ? fmt(m) : fmtD(m, 2)); // monto: 11.000 CUP · 8,50 USDT
+async function cargarPrecios() {
+  try {
+    const r = await api("/rest/v1/rpc/precios_credito", { method: "POST", body: {}, auth: false });
+    if (Array.isArray(r) && r.length) {
+      const lista = r.filter(x => +x.price > 0).map(x => {
+        const b = PRECIOS_BASE.find(y => y.code === x.code);
+        return { code: x.code, label: b ? b.label : (x.name || x.code), unit: b ? b.unit : x.currency, price: +x.price };
+      });
+      if (lista.length) { const cod = precios[pSel] && precios[pSel].code; precios = lista; pSel = Math.max(0, precios.findIndex(x => x.code === cod)); }
+    }
+  } catch (_) { /* sin función o sin conexión: quedan los valores de respaldo */ }
+  renderPrecios();
+}
+function renderPrecios() {
+  const box = $("#pr-list"); if (!box) return; clear(box);
+  precios.forEach((p, i) => box.append(h("button", { class: "pr-row", type: "button", "aria-pressed": i === pSel ? "true" : "false", onclick: () => elegirPrecio(i) },
+    h("span", { class: "pr-m" }, p.label),
+    h("span", { class: "pr-v" }, h("b", null, fmtD(p.price, dPrecio(p))), h("span", { class: "pr-u" }, p.unit)))));
+  const p = precios[pSel]; if (!p) return;
+  $("#cc-unit").textContent = p.unit === "de saldo" ? "saldo" : p.unit;
+  $("#cc-pay-l").textContent = "Debo enviar (" + p.label.replace(/ \(.*\)$/, "") + ")";
+  calcular(ultimoCalc);
+}
+function elegirPrecio(i) {
+  pSel = i;
+  const c = parseFloat($("#cc-cred").value);
+  if (!(c > 0)) { $("#cc-pay").value = ""; ultimoCalc = "cred"; }
+  else ultimoCalc = "cred";
+  renderPrecios();
+}
+function calcular(desde) {
+  const p = precios[pSel], cred = $("#cc-cred"), pay = $("#cc-pay"), out = $("#cc-res"); if (!p || !cred) return;
+  ultimoCalc = desde; clear(out);
+  const unidad = p.unit === "de saldo" ? "de saldo" : p.unit;
+  if (desde === "cred") {
+    const c = parseFloat(cred.value);
+    if (!(c > 0 && c <= 100000)) { pay.value = ""; return; }
+    const m = dPrecio(p) === 0 ? Math.ceil(c * p.price - 1e-9) : r2(c * p.price); pay.value = String(m); // CUP y saldo se envían en enteros
+    out.append("Para tener ", h("b", null, credN(c)), " envía ", h("b", null, fmtM(m, p) + " " + unidad), ".");
+  } else {
+    const m = parseFloat(pay.value);
+    if (!(m > 0 && m <= 1e9)) { cred.value = ""; return; }
+    const c = Math.floor(m / p.price * 100) / 100; cred.value = String(c);
+    out.append("Con ", h("b", null, fmtM(m, p) + " " + unidad), " recibes unos ", h("b", null, credN(c)), ".");
+  }
+}
+function initPrecios() {
+  if (!$("#pr-list")) return;
+  const ch = $("#cc-chips");
+  [1, 3, 5, 10, 20, 50].forEach(n => ch.append(h("button", { class: "pill", type: "button", onclick: () => { $("#cc-cred").value = String(n); calcular("cred"); } }, String(n))));
+  $("#cc-cred").addEventListener("input", () => calcular("cred"));
+  $("#cc-pay").addEventListener("input", () => calcular("pay"));
+  renderPrecios();
+  safe(cargarPrecios, "precios");
+}
+
+/* ===== Compras recientes (solo compras REALES entregadas; la función compras_recientes oculta el nombre) =====
+   FEED_MIN: cuántas compras reales hacen falta para mostrar la sección. Con menos, se oculta (mejor nada que una lista vacía). */
+const FEED_MIN = 3;
+let feedT = 0;
+const hace = s => {
+  const m = Math.max(0, Math.round((Date.now() - new Date(s).getTime()) / 60000));
+  if (m < 1) return "ahora"; if (m < 60) return "hace " + m + " min";
+  const hr = Math.round(m / 60); if (hr < 24) return "hace " + hr + " h";
+  const d = Math.round(hr / 24); return d === 1 ? "ayer" : "hace " + d + " días";
+};
+async function cargarFeed() {
+  const sec = $("#vivo"); if (!sec) return;
+  try {
+    const r = await api("/rest/v1/rpc/compras_recientes", { method: "POST", body: {}, auth: false });
+    const items = (r && Array.isArray(r.items)) ? r.items : [];
+    if (items.length < FEED_MIN) { sec.hidden = true; return; }
+    const ul = $("#live-list"), nuevos = !ul.children.length;
+    clear(ul);
+    items.forEach((x, i) => {
+      const nom = String(x.nombre || "Cliente"), ini = nom.charAt(0).toUpperCase(), k = nom.charCodeAt(0) % 3, cred = Number(x.creditos) || 0;
+      ul.append(h("li", { class: nuevos ? "new" : null, style: nuevos ? "animation-delay:" + (i * 55) + "ms" : null },
+        h("span", { class: "av a" + k, "aria-hidden": "true" }, ini),
+        h("div", { class: "who" }, h("strong", null, nom), h("span", null, (x.juego ? x.juego + " · " : "") + (x.paquete || ""))),
+        h("div", { class: "rt" }, h("b", { class: "amt" }, credN(cred)), h("time", { datetime: x.t }, hace(x.t)))));
+    });
+    $("#live-hoy").textContent = String(+r.hoy || 0);
+    sec.hidden = false;
+  } catch (_) { sec.hidden = true; } // si la función aún no existe, la sección simplemente no aparece
+}
+function initFeed() {
+  safe(cargarFeed, "feed");
+  clearInterval(feedT);
+  feedT = setInterval(() => { if (!document.hidden && vista === "inicio") safe(cargarFeed, "feed"); }, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && vista === "inicio") safe(cargarFeed, "feed"); });
+}
 
 /* ===== Efectos ligeros (solo transform/opacity; se apagan con "reducir movimiento") ===== */
 function contarA(el, to) {
@@ -667,6 +784,7 @@ function contacto() {
 function eventos() {
   document.addEventListener("click", e => {
     const g = e.target.closest("[data-go]"); if (g) { e.preventDefault(); go(g.dataset.go); return; }
+    const sc = e.target.closest("[data-scroll]"); if (sc) { e.preventDefault(); const t = document.getElementById(sc.dataset.scroll); if (t) t.scrollIntoView({ block: "start", behavior: sinMov ? "auto" : "smooth" }); return; }
     if (e.target.closest("[data-login]")) { abrirLogin(); return; }
     if (e.target.closest("[data-install]")) { instalar(); }
   });
@@ -696,6 +814,7 @@ async function boot() {
   mostrar();
   safe(initBanner, "banner"); safe(initReveal, "reveal"); safe(cargarFondo, "fondo");
   safe(cargarCatalogo, "catalogo");
+  safe(initPrecios, "precios"); safe(initFeed, "feed");
   mostrarInstalar();
   if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(e => console.warn("[sw]", e)));
 }
