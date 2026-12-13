@@ -114,7 +114,7 @@ async function pedidos(mi) {
 }
 function tarjetaPedido(x, pf, llamada) {
   const g = x.products && x.products.games, p = pf[x.user_id], acc = [];
-  if (x.status === "pendiente" && g && /free\s*fire/i.test(g.name)) acc.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => enviarProv(x) }, "Enviar al proveedor"));
+  if (x.status === "pendiente" && g) acc.push(h("button", { class: "btn btn-sm", type: "button", onclick: () => enviarProv(x) }, "Enviar al proveedor"));
   if (x.status === "pendiente") acc.push(h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => procesar(x) }, "Estoy en ello"));
   if (x.status === "pendiente" || x.status === "procesando") {
     acc.push(h("button", { class: "btn btn-ok btn-sm", type: "button", onclick: () => entregar(x) }, "Marcar entregado"),
@@ -134,11 +134,18 @@ function tarjetaPedido(x, pf, llamada) {
 const LBL_PROV = { enviando: "enviando…", completado: "entregado", procesando: "lo está procesando", rechazado: "rechazado", sin_confirmar: "SIN CONFIRMAR: no lo reenvíes sin revisar con el proveedor", no_enviado: "no se envió" };
 const MSG_RAZON = {
   sin_clave: "Falta guardar la clave del proveedor en Supabase.",
-  creditos_insuficientes: "No te alcanzan los créditos del proveedor.",
-  id_invalido: "El ID no parece válido (solo números, de 5 a 15 dígitos). Revísalo con el cliente.",
+  creditos_insuficientes: "No te alcanza el saldo del proveedor.",
+  saldo_insuficiente: "No te alcanza el saldo USDT en LvlKey. Recárgalo y vuelve a intentar.",
+  precio_bajo: "El precio de venta ya no deja margen frente al coste de LvlKey. Recalcula precios.",
+  zona_invalida: "Falta el ID de servidor o no es válido. Revísalo con el cliente.",
+  auto_apagado: "La entrega automática está apagada.",
+  paquete_manual: "Este paquete se entrega a mano.",
+  tope_diario: "Se alcanzó el tope diario de gasto automático.",
+  sin_tasa: "Falta la tasa del método USDT.",
+  id_invalido: "El ID no parece válido (solo números). Revísalo con el cliente.",
   pedido_no_pendiente: "Este pedido ya se envió o ya no está en cola.",
   ya_enviado: "Este pedido ya se envió al proveedor.",
-  sin_proveedor: "Este pedido no se puede enviar por la API.",
+  sin_proveedor: "Este paquete aún no está enlazado con LvlKey. Entrégalo a mano.",
   paquete_no_soportado: "Este paquete no está disponible en la API.",
   error_interno: "Error interno. Inténtalo de nuevo."
 };
@@ -147,7 +154,7 @@ const MSG_RESULTADO = {
   procesando: "El proveedor lo está procesando. Revisa en unos minutos.",
   rechazado: "El proveedor rechazó la recarga. Se devolvió el saldo al cliente.",
   sin_confirmar: "No hubo confirmación del proveedor. No lo reenvíes: revisa con él primero.",
-  no_enviado: "El proveedor no aceptó el pedido (revisa el ID y tus créditos). Sigue en cola."
+  no_enviado: "LvlKey no aceptó el pedido (mira el detalle: ID, saldo o precio). Sigue en cola."
 };
 function bannerProveedor(st) {
   if (!st) return null;
@@ -158,17 +165,17 @@ function bannerProveedor(st) {
              h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => cambiarTope(st) }, "Tope diario"));
   }
   return h("div", { class: "rc" },
-    h("p", null, h("strong", null, "Entrega automática (Free Fire): "), st.auto_enabled ? "ACTIVADA" : "APAGADA"),
-    h("p", { class: "muted" }, "Créditos del proveedor: ", h("b", null, st.last_credits == null ? "aún sin datos" : fmt(st.last_credits)),
-      " · Hoy en automático: ", h("b", null, st.used_today + " de " + st.daily_credit_cap), " créditos."),
-    bajo ? h("p", { class: "msg" }, "Te quedan pocos créditos con el proveedor. Recarga créditos pronto.") : null,
+    h("p", null, h("strong", null, "Entrega automática (LvlKey): "), st.auto_enabled ? "ACTIVADA" : "APAGADA"),
+    h("p", { class: "muted" }, "Saldo en LvlKey: ", h("b", null, st.last_credits == null ? "aún sin datos" : fmt(st.last_credits) + " USDT"),
+      " · Hoy en automático: ", h("b", null, st.used_today + " de " + st.daily_credit_cap), " USDT."),
+    bajo ? h("p", { class: "msg" }, "Te queda poco saldo en LvlKey. Recarga USDT pronto.") : null,
     !st.auto_enabled && st.last_error ? h("p", { class: "msg" }, "Último problema: " + st.last_error) : null,
     acc.length ? h("div", { class: "rc-actions" }, acc) : null);
 }
 async function cambiarAuto(st, on) {
   const r = await pedir({
     titulo: on ? "Encender entrega automática" : "Apagar entrega automática",
-    texto: on ? "Los pedidos de Free Fire de 110, 341 y 572 diamantes se recargarán solos al comprarse, gastando créditos de tu proveedor."
+    texto: on ? "Los pedidos de todos los juegos enlazados con LvlKey se recargarán solos al comprarse, gastando tu saldo USDT de LvlKey."
               : "Los pedidos volverán a quedar en cola para que los entregues tú.",
     boton: on ? "Encender" : "Apagar", peligro: !on });
   if (!r) return;
@@ -176,13 +183,13 @@ async function cambiarAuto(st, on) {
   catch (e) { toast(traducirError(e.message)); }
 }
 async function cambiarTope(st) {
-  const r = await pedir({ titulo: "Tope diario", texto: "Máximo de créditos que se pueden gastar en automático cada día.", monto: st.daily_credit_cap, montoEtiqueta: "Créditos por día", boton: "Guardar" });
+  const r = await pedir({ titulo: "Tope diario", texto: "Máximo de USDT que se pueden gastar en automático cada día.", monto: st.daily_credit_cap, montoEtiqueta: "USDT por día", boton: "Guardar" });
   if (!r) return;
   try { await rpc("set_provider_settings", { p_auto: st.auto_enabled, p_cap: Math.round(r.monto), p_low: st.low_credit_alert }); toast("Tope guardado"); ir("pedidos"); }
   catch (e) { toast(traducirError(e.message)); }
 }
 async function enviarProv(x) {
-  const r = await pedir({ titulo: "Enviar al proveedor", texto: "Se recargará " + x.product_name + " al ID " + x.player_id + " y se gastarán créditos de tu proveedor. Esto no se puede deshacer.", boton: "Enviar" });
+  const r = await pedir({ titulo: "Enviar al proveedor", texto: "Se recargará " + x.product_name + " al ID " + x.player_id + " y se gastará saldo USDT de LvlKey. Esto no se puede deshacer.", boton: "Enviar" });
   if (!r) return;
   try {
     const j = await api("/functions/v1/provider-recharge", { method: "POST", body: { order_id: x.id, manual: true } });

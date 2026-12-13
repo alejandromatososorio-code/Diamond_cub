@@ -235,7 +235,7 @@ const enPromo = p => precio(p) < +p.price_cup;
 async function cargarCatalogo() {
   const box = $("#games"), msg = $("#games-msg");
   try {
-    const g = await api("/rest/v1/games?select=id,slug,name,id_label,server_options,image_url,products(id,name,price_cup,promo_price_cup,promo_ends_at,sort_order)&order=sort_order.asc", { auth: false });
+    const g = await api("/rest/v1/games?select=id,slug,name,id_label,zone_label,id_regex,server_options,image_url,products(id,name,price_cup,promo_price_cup,promo_ends_at,sort_order)&order=sort_order.asc", { auth: false });
     g.forEach(x => x.products = (x.products || []).sort((a, b) => a.sort_order - b.sort_order || a.price_cup - b.price_cup));
     games = g; store.set("dc_catalogo", JSON.stringify(g)); setMsg(msg, "");
   } catch (e) {
@@ -269,6 +269,8 @@ function elegirJuego(id) {
   const opts = (g.server_options || []).filter(Boolean), sel = $("#server");
   clear(sel); opts.forEach(o => sel.append(h("option", { value: o }, o)));
   $("#server-wrap").hidden = opts.length < 2;
+  $("#zone-wrap").hidden = !g.zone_label; $("#zone").value = "";
+  if (g.zone_label) $("#zone-label").textContent = g.zone_label;
   $("#step-id").hidden = false; $("#step-pack").hidden = false;
   renderPacks(); actualizarBuybar();
 }
@@ -294,7 +296,12 @@ function elegirPack(id) {
   });
   actualizarBuybar();
 }
-const idValido = () => { const v = $("#player-id").value.trim(); return v.length >= 3 && v.length <= 40; };
+const idValido = () => {
+  const v = $("#player-id").value.trim();
+  if (selGame && selGame.id_regex) { try { return new RegExp(selGame.id_regex).test(v); } catch (_) {} }
+  return v.length >= 3 && v.length <= 40;
+};
+const zonaValida = () => !selGame || !selGame.zone_label || /^[0-9]{1,10}$/.test($("#zone").value.trim());
 function actualizarBuybar() {
   const bar = $("#buybar");
   if (!selGame || !selPack) { bar.hidden = true; return; }
@@ -305,13 +312,14 @@ function actualizarBuybar() {
 }
 function guardarSeleccion() {
   if (!selGame) return;
-  ses.set("dc_pending", JSON.stringify({ g: selGame.id, p: selPack && selPack.id, pid: $("#player-id").value, sv: $("#server").value }));
+  ses.set("dc_pending", JSON.stringify({ g: selGame.id, p: selPack && selPack.id, pid: $("#player-id").value, sv: $("#server").value, zn: $("#zone").value }));
 }
 function restaurarSeleccion(o) {
   if (!o || !o.g) return;
   elegirJuego(o.g);
   if (o.pid) $("#player-id").value = o.pid;
   if (o.sv) $("#server").value = o.sv;
+  if (o.zn) $("#zone").value = o.zn;
   if (o.p) elegirPack(o.p);
 }
 
@@ -320,10 +328,12 @@ function iniciarCompra() {
   if (!selGame || !selPack) return;
   const idEl = $("#player-id");
   if (!idValido()) {
-    idEl.setAttribute("aria-invalid", "true"); idEl.focus(); toast("Escribe tu " + (selGame.id_label || "ID") + " (entre 3 y 40 caracteres).");
+    idEl.setAttribute("aria-invalid", "true"); idEl.focus(); toast("Revisa tu " + (selGame.id_label || "ID") + ": " + (selGame.id_regex ? "solo números." : "entre 3 y 40 caracteres."));
     $("#step-id").scrollIntoView({ block: "center", behavior: "smooth" }); return;
   }
   idEl.removeAttribute("aria-invalid");
+  if (!zonaValida()) { $("#zone").setAttribute("aria-invalid", "true"); $("#zone").focus(); toast("Escribe el " + (selGame.zone_label || "ID de servidor") + " (solo números)."); return; }
+  $("#zone").removeAttribute("aria-invalid");
   if (!S) { guardarSeleccion(); abrirLogin(); return; }
   abrirConfirmacion();
 }
@@ -333,6 +343,7 @@ async function abrirConfirmacion() {
   const precioP = precio(selPack), falta = saldo != null && saldo < precioP;
   [["Juego", selGame.name], [selGame.id_label || "ID", $("#player-id").value.trim()],
    selGame.server_options && selGame.server_options.length > 1 ? ["Servidor", $("#server").value] : null,
+   selGame.zone_label ? [selGame.zone_label, $("#zone").value.trim()] : null,
    ["Paquete", selPack.name], ["Precio", credTxt(precioP)], ["Tu saldo", saldo == null ? "…" : credTxt(saldo)]]
     .filter(Boolean).forEach(([k, v]) => dl.append(h("dt", null, k), h("dd", null, v)));
   const m = $("#confirm-msg");
@@ -356,7 +367,7 @@ function enviarAlProveedor(orderId) {
 async function confirmarCompra() {
   const btn = $("#btn-confirm"); btn.disabled = true; setMsg($("#confirm-msg"), "");
   try {
-    const pedidoId = await rpc("create_order", { p_product_id: selPack.id, p_player_id: $("#player-id").value.trim(), p_server: (selGame.server_options || []).length > 1 ? $("#server").value : ((selGame.server_options || [])[0] || null) });
+    const pedidoId = await rpc("create_order", { p_product_id: selPack.id, p_player_id: $("#player-id").value.trim(), p_server: selGame.zone_label ? $("#zone").value.trim() : ((selGame.server_options || []).length > 1 ? $("#server").value : ((selGame.server_options || [])[0] || null)) });
     enviarAlProveedor(pedidoId);
     $("#dlg-confirm").close(); toast("Pedido creado. Sigue su estado en Pedidos."); chispas(innerWidth / 2, innerHeight * 0.55, 16);
     selPack = null; $$("#packs .pack").forEach(b => b.setAttribute("aria-pressed", "false")); actualizarBuybar();
